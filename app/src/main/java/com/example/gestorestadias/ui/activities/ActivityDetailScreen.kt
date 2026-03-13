@@ -1,5 +1,8 @@
 package com.example.gestorestadias.ui.activities
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -12,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
@@ -48,11 +52,34 @@ fun ActivityDetailScreen(
     var showConfirmDialog by remember { mutableStateOf(false) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
 
+    // Estado para guardar los archivos seleccionados (simulado)
+    var archivosAdjuntos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+
+    // Lanzador para seleccionar Imágenes de la galería
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            archivosAdjuntos = archivosAdjuntos + uri
+        }
+        showAttachmentSheet = false // Cierra el menú inferior
+    }
+
+    // Lanzador para seleccionar Archivos (PDFs, Docs, etc.)
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            archivosAdjuntos = archivosAdjuntos + uri
+        }
+        showAttachmentSheet = false // Cierra el menú inferior
+    }
+
     // Estados de comentarios
     var showWriteCommentDialog by remember { mutableStateOf(false) }
     var showCommentsSheet by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var commentToDelete by remember { mutableStateOf<CommentUi?>(null) } // Guardamos qué comentario se va a borrar
+    var commentToDelete by remember { mutableStateOf<CommentUi?>(null) }
     var newCommentText by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -123,7 +150,6 @@ fun ActivityDetailScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        // Filtramos la lista para quitar el comentario seleccionado
                         comentarios = comentarios.filterNot { it.id == commentToDelete?.id }
                         showDeleteDialog = false
                         commentToDelete = null
@@ -137,7 +163,7 @@ fun ActivityDetailScreen(
         )
     }
 
-    // 4. Bottom Sheet: Ver Comentarios (El chat)
+    // 4. Bottom Sheet: Ver Comentarios
     if (showCommentsSheet) {
         ModalBottomSheet(
             onDismissRequest = { showCommentsSheet = false },
@@ -157,28 +183,24 @@ fun ActivityDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = if (comment.isMine) Arrangement.End else Arrangement.Start
                         ) {
-                            // Construimos el modificador del globo de chat
                             var bubbleModifier = Modifier
                                 .fillMaxWidth(0.8f)
                                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = if (comment.isMine) 16.dp else 0.dp, bottomEnd = if (comment.isMine) 0.dp else 16.dp))
                                 .background(if (comment.isMine) userBubbleColor else advisorBubbleColor)
 
-                            // Si es mío, le agregamos el evento de Long Click (mantener presionado)
                             if (comment.isMine) {
                                 bubbleModifier = bubbleModifier.then(
                                     Modifier.combinedClickable(
-                                        onClick = { /* Clic normal no hace nada */ },
+                                        onClick = { },
                                         onLongClick = {
-                                            commentToDelete = comment // Guardamos cuál se va a borrar
-                                            showDeleteDialog = true   // Mostramos la alerta
+                                            commentToDelete = comment
+                                            showDeleteDialog = true
                                         }
                                     )
                                 )
                             }
 
-                            Box(
-                                modifier = bubbleModifier.padding(12.dp)
-                            ) {
+                            Box(modifier = bubbleModifier.padding(12.dp)) {
                                 Row(verticalAlignment = Alignment.Top) {
                                     Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(if (comment.isMine) Color(0xFF4CAF50) else Color(0xFFE040FB)))
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -200,16 +222,20 @@ fun ActivityDetailScreen(
         }
     }
 
-    // 5. Bottom Sheet: Agregar Archivos
+    // 5. Bottom Sheet: Agregar Archivos (AHORA SÍ FUNCIONALES)
     if (showAttachmentSheet) {
         ModalBottomSheet(onDismissRequest = { showAttachmentSheet = false }, containerColor = dialogBg) {
             Row(modifier = Modifier.fillMaxWidth().padding(bottom = 48.dp, top = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { showAttachmentSheet = false }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
+                    imagePickerLauncher.launch("image/*") // Pide abrir la galería
+                }) {
                     Icon(Icons.Default.Add, "Imágenes", tint = utezBlue, modifier = Modifier.size(32.dp))
                     Text("Agregar imágenes", color = utezBlue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(modifier = Modifier.height(40.dp).width(1.dp).background(utezBlue))
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { showAttachmentSheet = false }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
+                    filePickerLauncher.launch("*/*") // Pide abrir el explorador de archivos
+                }) {
                     Icon(Icons.Default.Add, "Archivos", tint = utezBlue, modifier = Modifier.size(32.dp))
                     Text("Agregar archivos", color = utezBlue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
@@ -257,7 +283,6 @@ fun ActivityDetailScreen(
                             Text("Tú", fontSize = 14.sp, color = darkText)
                         }
 
-                        // Botón de Ver Comentarios (Ya sin los 3 puntitos)
                         Text(
                             text = "Ver comentarios",
                             fontSize = 12.sp,
@@ -270,6 +295,20 @@ fun ActivityDetailScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            // --- INDICADOR DE ARCHIVOS ADJUNTOS ---
+            if (archivosAdjuntos.isNotEmpty()) {
+                Text("Archivos listos para enviar:", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = darkText)
+                archivosAdjuntos.forEachIndexed { index, _ ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                        Icon(Icons.Default.AttachFile, "Archivo", tint = utezBlue, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Documento adjunto ${index + 1}", fontSize = 12.sp, color = darkText)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
             Button(onClick = { showAttachmentSheet = true }, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = utezBlue), shape = RoundedCornerShape(24.dp)) { Icon(Icons.Default.Add, "Agregar", tint = Color.White) }
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(onClick = { showWriteCommentDialog = true }, modifier = Modifier.fillMaxWidth().height(48.dp), border = BorderStroke(2.dp, utezBlue), shape = RoundedCornerShape(24.dp)) {

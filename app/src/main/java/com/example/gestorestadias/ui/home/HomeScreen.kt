@@ -19,12 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-data class ActividadUi(val id: Int, val titulo: String, var isCumplida: Boolean)
+import com.example.gestorestadias.ui.home.viewmodels.ActividadUi
+import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    viewModel: ActivitiesViewModel, // Recibe el cerebro
     onOpenMenu: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToDetails: (String) -> Unit
@@ -36,14 +37,13 @@ fun HomeScreen(
     val dialogBg = Color(0xFFA8C6D1)
     val redButton = Color(0xFFC62828)
 
-    var actividades by remember { mutableStateOf(
-        listOf(
-            ActividadUi(1, "Documento CDS", false),
-            ActividadUi(2, "Practica 1", false),
-            ActividadUi(3, "Avance Parte 2", false),
-            ActividadUi(4, "Desarrollo del Proyecto", false)
-        )
-    )}
+    // Observamos los datos en tiempo real
+    val todasLasActividades by viewModel.actividades.collectAsState()
+
+    // Filtramos solo las pendientes para esta pantalla
+    val actividadesPendientes = todasLasActividades.filter { !it.isCumplida }
+    val cumplidasCount = todasLasActividades.count { it.isCumplida }
+    val totalActividades = 20 // Meta simulada
 
     var showDialog by remember { mutableStateOf(false) }
     var actividadSeleccionada by remember { mutableStateOf<ActividadUi?>(null) }
@@ -53,10 +53,10 @@ fun HomeScreen(
             onDismissRequest = { showDialog = false },
             containerColor = dialogBg,
             shape = RoundedCornerShape(16.dp),
-            title = { Text("¿Estas seguro que quieres completar esta actividad?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = darkText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+            title = { Text("¿Estás seguro que quieres completar esta actividad?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = darkText, textAlign = TextAlign.Center) },
             confirmButton = {
                 Button(onClick = {
-                    actividades = actividades.map { if (it.id == actividadSeleccionada?.id) it.copy(isCumplida = true) else it }
+                    actividadSeleccionada?.let { viewModel.marcarComoCumplida(it.id) }
                     showDialog = false
                 }, colors = ButtonDefaults.buttonColors(containerColor = utezBlue)) { Text("Aceptar", color = Color.White) }
             },
@@ -70,9 +70,7 @@ fun HomeScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Mis Estadías", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                navigationIcon = {
-                    IconButton(onClick = onOpenMenu) { Icon(Icons.Default.Menu, "Menú", tint = Color.White) }
-                },
+                navigationIcon = { IconButton(onClick = onOpenMenu) { Icon(Icons.Default.Menu, "Menú", tint = Color.White) } },
                 actions = { IconButton(onClick = onNavigateToProfile) { Icon(Icons.Default.Person, "Perfil", tint = Color.White) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = utezBlue)
             )
@@ -88,10 +86,9 @@ fun HomeScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(20.dp)) {
                     Column {
-                        val cumplidas = actividades.count { it.isCumplida }
-                        Text("$cumplidas de 20 actividades cumplidas", fontSize = 16.sp, color = darkText, fontWeight = FontWeight.Medium)
+                        Text("$cumplidasCount de $totalActividades actividades cumplidas", fontSize = 16.sp, color = darkText, fontWeight = FontWeight.Medium)
                         Spacer(modifier = Modifier.height(12.dp))
-                        LinearProgressIndicator(progress = { cumplidas / 20f }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = progressDark, trackColor = Color.White)
+                        LinearProgressIndicator(progress = { cumplidasCount.toFloat() / totalActividades.toFloat() }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = progressDark, trackColor = Color.White)
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
@@ -99,23 +96,29 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            items(actividades) { actividad ->
-                Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(actividad.titulo, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("Fecha de entrega: Hoy 23:59", fontSize = 12.sp, color = darkText)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(if (actividad.isCumplida) utezBlue else Color.Gray)
-                                    .clickable { if (!actividad.isCumplida) { actividadSeleccionada = actividad; showDialog = true } }
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) { Text(if (actividad.isCumplida) "Cumplida" else "Pendiente", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("Ver detalles", fontSize = 10.sp, color = darkText, modifier = Modifier.clickable { onNavigateToDetails(actividad.titulo) })
+            if (actividadesPendientes.isEmpty()) {
+                item {
+                    Text("¡No tienes actividades pendientes! Todo al día \uD83C\uDF89", color = Color.Gray, modifier = Modifier.fillMaxWidth().padding(top = 32.dp), textAlign = TextAlign.Center)
+                }
+            } else {
+                items(actividadesPendientes) { actividad ->
+                    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(actividad.titulo, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("Fecha de entrega: ${actividad.fechaEntrega}", fontSize = 12.sp, color = darkText)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Gray)
+                                        .clickable { actividadSeleccionada = actividad; showDialog = true }
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) { Text("Pendiente", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("Ver detalles", fontSize = 10.sp, color = darkText, modifier = Modifier.clickable { onNavigateToDetails(actividad.titulo) })
+                            }
                         }
                     }
                 }

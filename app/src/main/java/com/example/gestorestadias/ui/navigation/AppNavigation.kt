@@ -22,6 +22,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.gestorestadias.ui.activities.ActivityDetailScreen
 import com.example.gestorestadias.ui.auth.*
 import com.example.gestorestadias.ui.home.*
+import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel // <-- IMPORTANTE
 import com.example.gestorestadias.ui.profile.ProfileScreen
 import kotlinx.coroutines.launch
 
@@ -32,7 +33,9 @@ fun AppNavigation() {
     val scope = rememberCoroutineScope()
     val utezBlue = Color(0xFF146A9B)
 
-    // Función global para abrir el menú
+    // CREAMOS EL VIEWMODEL COMPARTIDO AQUÍ
+    val activitiesViewModel: ActivitiesViewModel = viewModel()
+
     val openMenu: () -> Unit = {
         scope.launch { drawerState.open() }
     }
@@ -44,40 +47,16 @@ fun AppNavigation() {
             ModalDrawerSheet(drawerContainerColor = utezBlue, drawerShape = RectangleShape, modifier = Modifier.width(280.dp)) {
                 Spacer(modifier = Modifier.height(48.dp))
 
-                // 1. Opción: Actividades pendientes (Nos lleva al Home)
-                NavigationDrawerItem(
-                    label = { Text("Actividades pendientes", color = Color.White) },
-                    selected = false,
-                    onClick = { scope.launch { drawerState.close() }; navController.navigate("home") { popUpTo("home") { inclusive = true } } },
-                    icon = { Icon(Icons.Default.Schedule, null, tint = Color.White) },
-                    colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent)
-                )
+                NavigationDrawerItem(label = { Text("Actividades pendientes", color = Color.White) }, selected = false, onClick = { scope.launch { drawerState.close() }; navController.navigate("home") { popUpTo("home") { inclusive = true } } }, icon = { Icon(Icons.Default.Schedule, null, tint = Color.White) }, colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
-
-                // 2. Opción: Actividades entregadas
-                NavigationDrawerItem(
-                    label = { Text("Actividades entregadas", color = Color.White) },
-                    selected = false,
-                    onClick = { scope.launch { drawerState.close() }; navController.navigate("entregadas") },
-                    icon = { Icon(Icons.Default.CheckCircle, null, tint = Color.White) },
-                    colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent)
-                )
+                NavigationDrawerItem(label = { Text("Actividades entregadas", color = Color.White) }, selected = false, onClick = { scope.launch { drawerState.close() }; navController.navigate("entregadas") }, icon = { Icon(Icons.Default.CheckCircle, null, tint = Color.White) }, colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
-
-                // 3. Opción: Cerrar Sesión
-                Spacer(modifier = Modifier.weight(1f)) // Empuja el botón hasta abajo
-                NavigationDrawerItem(
-                    label = { Text("Cerrar sesión", color = Color.White) },
-                    selected = false,
-                    onClick = { scope.launch { drawerState.close() }; navController.navigate("login") { popUpTo(0) { inclusive = true } } },
-                    icon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null, tint = Color.White) },
-                    colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent)
-                )
+                Spacer(modifier = Modifier.weight(1f))
+                NavigationDrawerItem(label = { Text("Cerrar sesión", color = Color.White) }, selected = false, onClick = { scope.launch { drawerState.close() }; navController.navigate("login") { popUpTo(0) { inclusive = true } } }, icon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null, tint = Color.White) }, colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent))
             }
         }
     ) {
         NavHost(navController = navController, startDestination = "login") {
-            // -- AUTH --
             composable("login") {
                 val vm: LoginViewModel = viewModel()
                 LoginScreen(vm, { navController.navigate("home") { popUpTo("login") { inclusive = true } } }, { navController.navigate("recovery") })
@@ -88,21 +67,20 @@ fun AppNavigation() {
             composable("reset_password") { ResetPasswordScreen({ navController.navigate("password_changed_success") }, { navController.popBackStack() }) }
             composable("password_changed_success") { PasswordChangedSuccessScreen { navController.navigate("login") { popUpTo("login") { inclusive = true } } } }
 
-            // -- MAIN APP --
             composable("home") {
                 HomeScreen(
+                    viewModel = activitiesViewModel, // Le pasamos el cerebro
                     onOpenMenu = openMenu,
                     onNavigateToProfile = { navController.navigate("profile") },
                     onNavigateToDetails = { navController.navigate("activity_detail/$it") }
                 )
             }
 
-            composable("profile") {
-                ProfileScreen(onOpenMenu = openMenu, onNavigateBack = { navController.popBackStack() })
-            }
+            composable("profile") { ProfileScreen(onOpenMenu = openMenu, onNavigateBack = { navController.popBackStack() }) }
 
             composable("entregadas") {
-                ActividadEntregada(
+                ActividadEntregadaScreen(
+                    viewModel = activitiesViewModel, // Le pasamos el cerebro
                     onOpenMenu = openMenu,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToDetails = { navController.navigate("activity_detail/$it") }
@@ -111,10 +89,7 @@ fun AppNavigation() {
 
             composable("activity_detail/{titulo}") { backStackEntry ->
                 val titulo = backStackEntry.arguments?.getString("titulo") ?: "Actividad"
-                ActivityDetailScreen(
-                    actividadTitulo = titulo,
-                    onNavigateBack = { navController.popBackStack() }
-                )
+                ActivityDetailScreen(actividadTitulo = titulo, onNavigateBack = { navController.popBackStack() })
             }
         }
     }

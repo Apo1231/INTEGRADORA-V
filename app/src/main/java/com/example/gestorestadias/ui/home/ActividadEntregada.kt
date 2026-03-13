@@ -10,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,13 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-data class ActividadEntregada(val titulo: String, val subtitulo: String)
+import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActividadEntregada(
-    onOpenMenu: () -> Unit, // <--- ¡Esto es lo que pedía AppNavigation!
+fun ActividadEntregadaScreen(
+    viewModel: ActivitiesViewModel, // Recibe el cerebro
+    onOpenMenu: () -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToDetails: (String) -> Unit
 ) {
@@ -34,18 +34,15 @@ fun ActividadEntregada(
     val darkText = Color(0xFF4A3C31)
     val redButton = Color(0xFFC62828)
 
-    val actividades = listOf(
-        ActividadEntregada("Documento CDS", "Fecha de entrega: Hoy 23:59"),
-        ActividadEntregada("Practica 1", "Fecha de entrega: Lunes 26 23:59"),
-        ActividadEntregada("Avance Parte 2", "Fecha de entrega: Jueves 30 23:59"),
-        ActividadEntregada("Desarrollo del Proyecto", "Fecha de entrega: Lunes 26 23:59")
-    )
+    // Obtenemos SOLO las que ya se cumplieron
+    val todasLasActividades by viewModel.actividades.collectAsState()
+    val entregadas = todasLasActividades.filter { it.isCumplida }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Mis Estadías", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                navigationIcon = { IconButton(onClick = onOpenMenu) { Icon(Icons.Default.Menu, "Menú", tint = Color.White) } }, // Conectado al menú global
+                navigationIcon = { IconButton(onClick = onOpenMenu) { Icon(Icons.Default.Menu, "Menú", tint = Color.White) } },
                 actions = { IconButton(onClick = { /* Perfil */ }) { Icon(Icons.Default.Person, "Perfil", tint = Color.White) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = utezBlue)
             )
@@ -66,26 +63,30 @@ fun ActividadEntregada(
             Text("Actividades entregadas", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = darkText)
             Spacer(modifier = Modifier.height(24.dp))
 
-            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(actividades) { actividad ->
-                    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(actividad.titulo, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(actividad.subtitulo, fontSize = 12.sp, color = darkText)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(utezBlue).padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                                    Text("Cumplida", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            if (entregadas.isEmpty()) {
+                Text("Aún no tienes actividades entregadas.", color = Color.Gray, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(entregadas) { actividad ->
+                        Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(actividad.titulo, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text("Entregado: ${actividad.fechaEntrega}", fontSize = 12.sp, color = darkText)
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Ver detalles", fontSize = 10.sp, color = darkText, modifier = Modifier.clickable { onNavigateToDetails(actividad.titulo) })
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(utezBlue).padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                                        Text("Cumplida", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text("Ver detalles", fontSize = 10.sp, color = darkText, modifier = Modifier.clickable { onNavigateToDetails(actividad.titulo) })
+                                }
                             }
                         }
                     }
+                    item { Spacer(modifier = Modifier.height(16.dp)) }
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
     }
