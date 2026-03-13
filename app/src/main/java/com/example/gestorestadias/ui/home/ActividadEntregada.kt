@@ -24,7 +24,8 @@ data class ActividadEntregada(val titulo: String, val subtitulo: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EntregadasScreen(
+fun ActividadEntregada(
+    onOpenMenu: () -> Unit, // <--- ¡Esto es lo que pedía AppNavigation!
     onNavigateBack: () -> Unit,
     onNavigateToDetails: (String) -> Unit
 ) {
@@ -44,13 +45,12 @@ fun EntregadasScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Mis Estadías", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                navigationIcon = { IconButton(onClick = { /* Menú global */ }) { Icon(Icons.Default.Menu, "Menú", tint = Color.White) } },
+                navigationIcon = { IconButton(onClick = onOpenMenu) { Icon(Icons.Default.Menu, "Menú", tint = Color.White) } }, // Conectado al menú global
                 actions = { IconButton(onClick = { /* Perfil */ }) { Icon(Icons.Default.Person, "Perfil", tint = Color.White) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = utezBlue)
             )
         },
         bottomBar = {
-            // Solo dejamos el botón de volver atrás, expandido
             Box(modifier = Modifier.fillMaxWidth().background(Color.White).padding(24.dp)) {
                 Button(
                     onClick = onNavigateBack,
@@ -76,7 +76,6 @@ fun EntregadasScreen(
                                 Text(actividad.subtitulo, fontSize = 12.sp, color = darkText)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                // Aquí se queda azul y "Cumplida" porque son las entregadas
                                 Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(utezBlue).padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                                     Text("Cumplida", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
