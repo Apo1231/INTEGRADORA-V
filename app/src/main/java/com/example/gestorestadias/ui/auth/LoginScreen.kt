@@ -27,6 +27,7 @@ fun LoginScreen(
     val password by viewModel.password.collectAsState()
     val loginSuccess by viewModel.loginSuccess.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState() // <-- Nuevo estado
 
     // Colores extraídos de tu Figma
     val utezBlue = Color(0xFF146A9B)
@@ -83,24 +84,25 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(48.dp))
 
-// 3. Campo Correo (Modificado para soportar estado de error)
+        // 3. Campo Correo
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(text = "Correo Institucional", color = darkText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(4.dp))
-            OutlinedTextField( // Cambiamos TextField por OutlinedTextField para controlar el borde
+            OutlinedTextField(
                 value = email,
                 onValueChange = { viewModel.email.value = it },
                 placeholder = { Text("Escribe aqui tu correo institucional", color = Color.Gray, fontSize = 14.sp) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
-                isError = errorMessage != null, // Si hay error, se activa el estado rojo
+                isError = errorMessage != null,
+                enabled = !isLoading, // Se bloquea mientras carga
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = paleYellow,
                     unfocusedContainerColor = paleYellow,
                     errorContainerColor = paleYellow,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    errorBorderColor = Color.Red // Borde rojo cuando hay error
+                    errorBorderColor = Color.Red
                 ),
                 singleLine = true
             )
@@ -108,35 +110,36 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 4. Campo Contraseña (Modificado para soportar estado de error)
+        // 4. Campo Contraseña
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(text = "Contraseña", color = darkText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(4.dp))
-            OutlinedTextField( // Cambiamos TextField por OutlinedTextField
+            OutlinedTextField(
                 value = password,
                 onValueChange = { viewModel.password.value = it },
                 placeholder = { Text("Escribe tu contraseña", color = Color.Gray, fontSize = 14.sp) },
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
-                isError = errorMessage != null, // Si hay error, se activa el estado rojo
+                isError = errorMessage != null,
+                enabled = !isLoading, // Se bloquea mientras carga
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = paleYellow,
                     unfocusedContainerColor = paleYellow,
                     errorContainerColor = paleYellow,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    errorBorderColor = Color.Red // Borde rojo cuando hay error
+                    errorBorderColor = Color.Red
                 ),
                 singleLine = true
             )
         }
 
-        // Mensaje de error (Movido arriba de los campos en tu diseño)
+        // Mensaje de error
         errorMessage?.let {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Las credenciales que ingresaste son incorrectas.\nIntentalo de nuevo",
+                text = it, // Usamos el texto que manda el ViewModel
                 color = Color.Red,
                 fontSize = 14.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -144,19 +147,30 @@ fun LoginScreen(
             )
         }
 
-        // 5. Botón Iniciar Sesión
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // 5. Botón Iniciar Sesión (Con estado de carga)
         Button(
             onClick = { viewModel.onLoginClick() },
             colors = ButtonDefaults.buttonColors(containerColor = utezBlue),
             shape = RoundedCornerShape(24.dp),
+            enabled = !isLoading, // El botón se deshabilita mientras carga
             modifier = Modifier
+                .fillMaxWidth(0.6f) // Hace el botón un poco más ancho
                 .height(48.dp)
-                .padding(horizontal = 16.dp)
         ) {
-            Text("Iniciar Sesión", fontSize = 16.sp, color = Color.White)
+            if (isLoading) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text("Iniciar Sesión", fontSize = 16.sp, color = Color.White)
+            }
         }
 
-        Spacer(modifier = Modifier.weight(1f)) // Empuja el texto inferior hacia abajo
+        Spacer(modifier = Modifier.weight(1f))
 
         // 6. Enlace de recuperar contraseña
         Text(
@@ -164,7 +178,7 @@ fun LoginScreen(
             color = utezBlue,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
-            modifier = Modifier.clickable { onNavigateToRecovery() }
+            modifier = Modifier.clickable { if (!isLoading) onNavigateToRecovery() }
         )
     }
 }
