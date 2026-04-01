@@ -1,6 +1,5 @@
 package com.example.gestorestadias.ui.navigation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -9,21 +8,28 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.gestorestadias.core.network.RetrofitClient
+import com.example.gestorestadias.data.repository.AuthRepository
+import com.example.gestorestadias.data.repository.ActivityRepository
+import com.example.gestorestadias.data.repository.ProfileRepository // <-- NUEVO
 import com.example.gestorestadias.ui.activities.ActivityDetailScreen
+import com.example.gestorestadias.ui.activities.ActivityDetailViewModel // <-- NUEVO
+import com.example.gestorestadias.ui.activities.ActivityDetailViewModelFactory // <-- NUEVO
 import com.example.gestorestadias.ui.auth.*
 import com.example.gestorestadias.ui.home.*
-import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel // <-- IMPORTANTE
+import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
+import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModelFactory
 import com.example.gestorestadias.ui.profile.ProfileScreen
+import com.example.gestorestadias.ui.profile.ProfileViewModel // <-- NUEVO
+import com.example.gestorestadias.ui.profile.ProfileViewModelFactory // <-- NUEVO
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,8 +39,11 @@ fun AppNavigation() {
     val scope = rememberCoroutineScope()
     val utezBlue = Color(0xFF146A9B)
 
-    // CREAMOS EL VIEWMODEL COMPARTIDO AQUÍ
-    val activitiesViewModel: ActivitiesViewModel = viewModel()
+    // --- REPOSITORIOS Y VIEWMODELS COMPARTIDOS ---
+    val activityRepository = ActivityRepository(RetrofitClient.apiService)
+
+    val activitiesFactory = ActivitiesViewModelFactory(activityRepository)
+    val activitiesViewModel: ActivitiesViewModel = viewModel(factory = activitiesFactory)
 
     val openMenu: () -> Unit = {
         scope.launch { drawerState.open() }
@@ -58,9 +67,13 @@ fun AppNavigation() {
     ) {
         NavHost(navController = navController, startDestination = "login") {
             composable("login") {
-                val vm: LoginViewModel = viewModel()
-                LoginScreen(vm, { navController.navigate("home") { popUpTo("login") { inclusive = true } } }, { navController.navigate("recovery") })
+                val authRepository = AuthRepository(RetrofitClient.apiService)
+                val loginFactory = LoginViewModelFactory(authRepository)
+                val loginVm: LoginViewModel = viewModel(factory = loginFactory)
+
+                LoginScreen(loginVm, { navController.navigate("home") { popUpTo("login") { inclusive = true } } }, { navController.navigate("recovery") })
             }
+
             composable("recovery") { RecoveryScreen({ navController.popBackStack() }, { navController.navigate("recovery_success") }) }
             composable("recovery_success") { RecoverySuccessScreen { navController.navigate("verify_code") } }
             composable("verify_code") { VerifyCodeScreen { navController.navigate("reset_password") } }
@@ -69,27 +82,49 @@ fun AppNavigation() {
 
             composable("home") {
                 HomeScreen(
-                    viewModel = activitiesViewModel, // Le pasamos el cerebro
+                    viewModel = activitiesViewModel,
                     onOpenMenu = openMenu,
                     onNavigateToProfile = { navController.navigate("profile") },
-                    onNavigateToDetails = { navController.navigate("activity_detail/$it") }
+                    onNavigateToDetails = { activityId -> navController.navigate("activity_detail/$activityId") }
                 )
             }
 
-            composable("profile") { ProfileScreen(onOpenMenu = openMenu, onNavigateBack = { navController.popBackStack() }) }
+            composable("profile") {
+                // --- INYECCIÓN PARA EL PERFIL ---
+                val profileRepository = ProfileRepository(RetrofitClient.apiService)
+                val profileFactory = ProfileViewModelFactory(profileRepository)
+                val profileVm: ProfileViewModel = viewModel(factory = profileFactory)
+
+                ProfileScreen(
+                    viewModel = profileVm,
+                    onOpenMenu = openMenu,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
 
             composable("entregadas") {
                 ActividadEntregadaScreen(
-                    viewModel = activitiesViewModel, // Le pasamos el cerebro
+                    viewModel = activitiesViewModel,
                     onOpenMenu = openMenu,
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToDetails = { navController.navigate("activity_detail/$it") }
+                    onNavigateToDetails = { activityId -> navController.navigate("activity_detail/$activityId") }
                 )
             }
 
-            composable("activity_detail/{titulo}") { backStackEntry ->
-                val titulo = backStackEntry.arguments?.getString("titulo") ?: "Actividad"
-                ActivityDetailScreen(actividadTitulo = titulo, onNavigateBack = { navController.popBackStack() })
+            // Cambiamos 'titulo' por 'activityId' para consultar el backend correctamente
+            composable("activity_detail/{activityId}") { backStackEntry ->
+                val activityIdString = backStackEntry.arguments?.getString("activityId") ?: "0"
+                val activityId = activityIdString.toLongOrNull() ?: 0L
+
+                // --- INYECCIÓN PARA EL DETALLE DE ACTIVIDAD ---
+                val detailFactory = ActivityDetailViewModelFactory(activityRepository)
+                val detailVm: ActivityDetailViewModel = viewModel(factory = detailFactory)
+
+                ActivityDetailScreen(
+                    viewModel = detailVm,
+                    activityId = activityId,
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
         }
     }
