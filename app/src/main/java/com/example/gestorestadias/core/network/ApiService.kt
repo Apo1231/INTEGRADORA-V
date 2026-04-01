@@ -1,36 +1,57 @@
 package com.example.gestorestadias.core.network
 
+import com.example.gestorestadias.domain.model.*
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
-
-// --- MODELOS DE AUTH ---
-data class LoginRequest(val email: String, val password: String)
-data class LoginResponse(val token: String, val userId: Int, val role: String)
-
-// --- MODELOS DE ACTIVIDADES (Lo que esperamos que Haziel nos mande) ---
-// Nota: Le ponemos campos opcionales (?) por si el servidor a veces no los manda
-data class ActividadResponse(
-    val id: Int,
-    val titulo: String,
-    val fechaEntrega: String,
-    val estado: String // "PENDIENTE", "ENTREGADA", "SIN_ENTREGAR"
-)
+import retrofit2.http.Query
 
 interface ApiService {
 
-    // 1. Iniciar sesión
-    @POST("auth/login")
-    suspend fun login(@Body request: LoginRequest): LoginResponse
+    // --- MÓDULO AUTH ---
+// En ApiService.kt
+    @POST("auth/login")  // <--- QUITA el "api/" de aquí, deja solo "auth/login"
+    suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
-    // 2. Obtener todas las actividades del alumno (Suponiendo que le mandamos el ID del alumno)
-    @GET("actividades/alumno/{id}")
-    suspend fun getActividades(@Path("id") alumnoId: Int): List<ActividadResponse>
+    @POST("auth/recover-password")
+    suspend fun recoverPassword(@Body request: RecoverPasswordRequest): Response<Unit>
 
-    // 3. Marcar una actividad como entregada (Subir archivo)
-    // Usaremos un PUT o POST dependiendo de cómo lo haga Haziel
-    @PUT("actividades/{id}/entregar")
-    suspend fun entregarActividad(@Path("id") actividadId: Int): ActividadResponse
+    @POST("auth/verify-code")
+    suspend fun verifyCode(@Body request: VerifyCodeRequest): Response<Unit>
+
+    @POST("auth/reset-password")
+    suspend fun resetPassword(@Body request: ResetPasswordRequest): Response<Unit>
+
+    // --- MÓDULO ACTIVIDADES ---
+    @GET("activities/summary")
+    suspend fun getActivitiesSummary(): Response<ActivitySummaryResponse>
+
+    @GET("activities")
+    suspend fun getActivitiesByStatus(@Query("status") status: String): Response<List<ActivityResponse>>
+
+    @GET("activities/{id}")
+    suspend fun getActivityDetail(@Path("id") id: Long): Response<ActivityDetailResponse>
+
+    @PUT("activities/{id}/complete")
+    suspend fun completeActivity(@Path("id") id: Long): Response<Unit>
+
+    // --- MÓDULO PERFIL ---
+    @GET("profiles/me")
+    suspend fun getMyProfile(): Response<StudentProfileResponse>
+
+    @PUT("profiles")
+    suspend fun updateProfile(@Body request: UpdateProfileRequest): Response<StudentProfileResponse>
+
+    // --- MÓDULO COMENTARIOS ---
+    @GET("activities/{activityId}/comments")
+    suspend fun getComments(@Path("activityId") activityId: Long): Response<List<CommentResponse>>
+
+    @POST("activities/{activityId}/comments")
+    suspend fun addComment(
+        @Path("activityId") activityId: Long,
+        @Body request: CommentRequest
+    ): Response<CommentResponse>
 }

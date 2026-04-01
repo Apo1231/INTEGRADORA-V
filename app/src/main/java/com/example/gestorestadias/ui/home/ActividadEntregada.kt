@@ -24,19 +24,24 @@ import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActividadEntregadaScreen(
-    viewModel: ActivitiesViewModel, // Recibe el cerebro
+    viewModel: ActivitiesViewModel,
     onOpenMenu: () -> Unit,
     onNavigateBack: () -> Unit,
-    onNavigateToDetails: (String) -> Unit
+    onNavigateToDetails: (Long) -> Unit // Cambiado a Long para el ID real
 ) {
     val utezBlue = Color(0xFF146A9B)
     val paleYellow = Color(0xFFFAF6DA)
     val darkText = Color(0xFF4A3C31)
     val redButton = Color(0xFFC62828)
 
-    // Obtenemos SOLO las que ya se cumplieron
-    val todasLasActividades by viewModel.actividades.collectAsState()
-    val entregadas = todasLasActividades.filter { it.isCumplida }
+    // Observamos las actividades entregadas del ViewModel
+    val entregadas by viewModel.deliveredActivities.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+
+    // Cargamos los datos al entrar a la pantalla
+    LaunchedEffect(Unit) {
+        viewModel.loadDeliveredActivities()
+    }
 
     Scaffold(
         topBar = {
@@ -63,7 +68,11 @@ fun ActividadEntregadaScreen(
             Text("Actividades entregadas", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = darkText)
             Spacer(modifier = Modifier.height(24.dp))
 
-            if (entregadas.isEmpty()) {
+            if (isLoading) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = utezBlue)
+                }
+            } else if (entregadas.isEmpty()) {
                 Text("Aún no tienes actividades entregadas.", color = Color.Gray, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -71,16 +80,22 @@ fun ActividadEntregadaScreen(
                         Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(actividad.titulo, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
+                                    // Usamos los nombres de campos del modelo real
+                                    Text(actividad.title, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Entregado: ${actividad.fechaEntrega}", fontSize = 12.sp, color = darkText)
+                                    Text("Entregado: ${actividad.dueDate}", fontSize = 12.sp, color = darkText)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(utezBlue).padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                                         Text("Cumplida", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Ver detalles", fontSize = 10.sp, color = darkText, modifier = Modifier.clickable { onNavigateToDetails(actividad.titulo) })
+                                    Text(
+                                        text = "Ver detalles",
+                                        fontSize = 10.sp,
+                                        color = darkText,
+                                        modifier = Modifier.clickable { onNavigateToDetails(actividad.id) } // Navegamos por ID
+                                    )
                                 }
                             }
                         }

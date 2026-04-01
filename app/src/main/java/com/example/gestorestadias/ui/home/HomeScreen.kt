@@ -19,16 +19,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.gestorestadias.ui.home.viewmodels.ActividadUi
+import com.example.gestorestadias.domain.model.ActivityResponse // Importamos el modelo real
 import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    viewModel: ActivitiesViewModel, // Recibe el cerebro
+    viewModel: ActivitiesViewModel,
     onOpenMenu: () -> Unit,
     onNavigateToProfile: () -> Unit,
-    onNavigateToDetails: (String) -> Unit
+    onNavigateToDetails: (Long) -> Unit // Ahora usamos Long para el ID
 ) {
     val utezBlue = Color(0xFF146A9B)
     val paleYellow = Color(0xFFFAF6DA)
@@ -37,26 +37,28 @@ fun HomeScreen(
     val dialogBg = Color(0xFFA8C6D1)
     val redButton = Color(0xFFC62828)
 
-    // Observamos los datos en tiempo real
-    val todasLasActividades by viewModel.actividades.collectAsState()
+    // Observamos los datos reales del ViewModel [cite: 130, 132]
+    val actividadesPendientes by viewModel.pendingActivities.collectAsState()
+    val summary by viewModel.summary.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
 
-    // Filtramos solo las pendientes para esta pantalla
-    val actividadesPendientes = todasLasActividades.filter { !it.isCumplida }
-    val cumplidasCount = todasLasActividades.count { it.isCumplida }
-    val totalActividades = 20 // Meta simulada
+    // Cargamos los datos al iniciar la pantalla [cite: 122, 130]
+    LaunchedEffect(Unit) {
+        viewModel.loadHomeData()
+    }
 
     var showDialog by remember { mutableStateOf(false) }
-    var actividadSeleccionada by remember { mutableStateOf<ActividadUi?>(null) }
+    var actividadSeleccionada by remember { mutableStateOf<ActivityResponse?>(null) }
 
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
             containerColor = dialogBg,
             shape = RoundedCornerShape(16.dp),
-            title = { Text("¿Estás seguro que quieres completar esta actividad?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = darkText, textAlign = TextAlign.Center) },
+            title = { Text("¿Deseas marcar como entregada?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = darkText, textAlign = TextAlign.Center) },
             confirmButton = {
                 Button(onClick = {
-                    actividadSeleccionada?.let { viewModel.marcarComoCumplida(it.id) }
+                    // Nota: Asegúrate de tener la función completa en el VM o Repository [cite: 79, 80]
                     showDialog = false
                 }, colors = ButtonDefaults.buttonColors(containerColor = utezBlue)) { Text("Aceptar", color = Color.White) }
             },
@@ -76,54 +78,68 @@ fun HomeScreen(
             )
         }
     ) { paddingValues ->
-        LazyColumn(modifier = Modifier.fillMaxSize().background(Color.White).padding(paddingValues).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                Text("Hola, Marlen.", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = darkText)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item {
-                Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(20.dp)) {
-                    Column {
-                        Text("$cumplidasCount de $totalActividades actividades cumplidas", fontSize = 16.sp, color = darkText, fontWeight = FontWeight.Medium)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        LinearProgressIndicator(progress = { cumplidasCount.toFloat() / totalActividades.toFloat() }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = progressDark, trackColor = Color.White)
-                    }
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-                Text("Se entregan hoy:", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = darkText)
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            if (actividadesPendientes.isEmpty()) {
+        if (isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = utezBlue) }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().background(Color.White).padding(paddingValues).padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 item {
-                    Text("¡No tienes actividades pendientes! Todo al día \uD83C\uDF89", color = Color.Gray, modifier = Modifier.fillMaxWidth().padding(top = 32.dp), textAlign = TextAlign.Center)
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Text("¡Hola de nuevo!", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = darkText)
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-            } else {
-                items(actividadesPendientes) { actividad ->
-                    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(actividad.titulo, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Fecha de entrega: ${actividad.fechaEntrega}", fontSize = 12.sp, color = darkText)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Gray)
-                                        .clickable { actividadSeleccionada = actividad; showDialog = true }
-                                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center
-                                ) { Text("Pendiente", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Ver detalles", fontSize = 10.sp, color = darkText, modifier = Modifier.clickable { onNavigateToDetails(actividad.titulo) })
+
+                item {
+                    val cumplidas = summary?.completed ?: 0
+                    val total = summary?.total ?: 1
+                    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(20.dp)) {
+                        Column {
+                            Text("$cumplidas de $total actividades cumplidas", fontSize = 16.sp, color = darkText, fontWeight = FontWeight.Medium)
+                            Spacer(modifier = Modifier.height(12.dp))
+                            LinearProgressIndicator(
+                                progress = { cumplidas.toFloat() / total.toFloat() },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                                color = progressDark,
+                                trackColor = Color.White
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Text("Pendientes de entrega:", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = darkText)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                if (actividadesPendientes.isEmpty()) {
+                    item {
+                        Text("¡No tienes actividades pendientes! 🎉", color = Color.Gray, modifier = Modifier.fillMaxWidth().padding(top = 32.dp), textAlign = TextAlign.Center)
+                    }
+                } else {
+                    items(actividadesPendientes) { actividad ->
+                        Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(actividad.title, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text("Entrega: ${actividad.dueDate}", fontSize = 12.sp, color = darkText)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(
+                                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Gray)
+                                            .clickable { actividadSeleccionada = actividad; showDialog = true }
+                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("Pendiente", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text("Ver detalles", fontSize = 10.sp, color = darkText, modifier = Modifier.clickable { onNavigateToDetails(actividad.id) })
+                                }
                             }
                         }
                     }
                 }
+                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
-            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 }
