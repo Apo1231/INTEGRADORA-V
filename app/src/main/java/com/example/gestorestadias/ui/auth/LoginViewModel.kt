@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gestorestadias.core.network.LoginRequest
 import com.example.gestorestadias.core.network.RetrofitClient
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,39 +26,45 @@ class LoginViewModel : ViewModel() {
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     fun onLoginClick() {
-        // Validación local rápida antes de ir al servidor
+        // Validación local rápida
         if (email.value.isBlank() || password.value.isBlank()) {
             _errorMessage.value = "Por favor, ingresa tu correo y contraseña."
             return
         }
 
-        // Iniciamos la llamada a la red
+        // Iniciamos la animación de carga
         _isLoading.value = true
         _errorMessage.value = null
 
-        // viewModelScope nos permite hacer llamadas a la red sin congelar la pantalla
         viewModelScope.launch {
-            try {
-                // 1. Armamos la petición
-                val request = LoginRequest(email.value, password.value)
+            // Simulamos que el internet está pensando por 1.5 segundos
+            delay(1500)
 
-                // 2. La enviamos usando nuestra tubería de Retrofit
-                val response = RetrofitClient.apiService.login(request)
-                // 3. Si llega aquí sin explotar, el servidor contestó HTTP 200 OK.
-                // TODO: Aquí en el futuro guardaremos el "response.token" en el celular (SharedPreferences)
-
+            // --- VALIDACIÓN TEMPORAL HARDCODEADA ---
+            if (email.value == "admin" && password.value == "1332") {
                 _isLoading.value = false
                 _loginSuccess.value = true
-
-            } catch (e: Exception) {
-                // Si entra aquí, hubo un error (Servidor apagado, contraseña incorrecta - HTTP 401, no hay internet, etc.)
+            } else {
                 _isLoading.value = false
                 _loginSuccess.value = false
                 _errorMessage.value = "Las credenciales que ingresaste son incorrectas.\nInténtalo de nuevo."
+            }
 
-                // Imprimimos el error real en la consola de Android Studio para nosotros
+            // --- CÓDIGO REAL DE RETROFIT (Comentado temporalmente) ---
+            /*
+            try {
+                val request = LoginRequest(email.value, password.value)
+                val response = RetrofitClient.apiService.login(request)
+
+                _isLoading.value = false
+                _loginSuccess.value = true
+            } catch (e: Exception) {
+                _isLoading.value = false
+                _loginSuccess.value = false
+                _errorMessage.value = "Error de red o credenciales incorrectas."
                 e.printStackTrace()
             }
+            */
         }
     }
 }
