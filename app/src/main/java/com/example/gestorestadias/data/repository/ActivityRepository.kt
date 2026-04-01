@@ -4,8 +4,6 @@ import com.example.gestorestadias.core.network.ApiService
 import com.example.gestorestadias.domain.model.ActivityDetailResponse
 import com.example.gestorestadias.domain.model.ActivityResponse
 import com.example.gestorestadias.domain.model.ActivitySummaryResponse
-import com.example.gestorestadias.domain.model.CommentRequest
-import com.example.gestorestadias.domain.model.CommentResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -68,37 +66,6 @@ class ActivityRepository(private val apiService: ApiService) {
                     Result.success(Unit)
                 } else {
                     Result.failure(Exception("No se pudo completar la actividad"))
-                }
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-    }
-    // Obtener la lista de comentarios de una actividad
-    suspend fun getComments(activityId: Long): Result<List<CommentResponse>> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val response = apiService.getComments(activityId)
-                if (response.isSuccessful && response.body() != null) {
-                    Result.success(response.body()!!)
-                } else {
-                    Result.failure(Exception("Error al cargar comentarios"))
-                }
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-    }
-
-    // Agregar un nuevo comentario
-    suspend fun addComment(activityId: Long, content: String): Result<CommentResponse> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val response = apiService.addComment(activityId, CommentRequest(content))
-                if (response.isSuccessful && response.body() != null) {
-                    Result.success(response.body()!!)
-                } else {
-                    Result.failure(Exception("Error al enviar el comentario"))
                 }
             } catch (e: Exception) {
                 Result.failure(e)

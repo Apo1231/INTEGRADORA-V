@@ -2,80 +2,63 @@ package com.example.gestorestadias.ui.home.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.gestorestadias.data.repository.ActivityRepository
-import com.example.gestorestadias.domain.model.ActivityResponse
-import com.example.gestorestadias.domain.model.ActivitySummaryResponse
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class ActivitiesViewModel(private val repository: ActivityRepository) : ViewModel() {
+data class ActividadUi(
+    val id: Int,
+    val titulo: String,
+    val fechaEntrega: String,
+    var isCumplida: Boolean
+)
 
-    // --- ESTADOS DE LA UI ---
+class ActivitiesViewModel : ViewModel() {
 
-    // Resumen para la barra de progreso
-    private val _summary = MutableStateFlow<ActivitySummaryResponse?>(null)
-    val summary: StateFlow<ActivitySummaryResponse?> = _summary.asStateFlow()
+    private val _actividades = MutableStateFlow<List<ActividadUi>>(emptyList())
+    val actividades: StateFlow<List<ActividadUi>> = _actividades.asStateFlow()
 
-    // Lista de actividades para el Home (Pendientes)
-    private val _pendingActivities = MutableStateFlow<List<ActivityResponse>>(emptyList())
-    val pendingActivities: StateFlow<List<ActivityResponse>> = _pendingActivities.asStateFlow()
-
-    // Lista de actividades Entregadas
-    private val _deliveredActivities = MutableStateFlow<List<ActivityResponse>>(emptyList())
-    val deliveredActivities: StateFlow<List<ActivityResponse>> = _deliveredActivities.asStateFlow()
-
-    // Estados de carga y error generales
-    private val _isLoading = MutableStateFlow(false)
+    // ¡NUEVO! Estado para saber si estamos descargando las actividades
+    private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+    init {
+        cargarActividades()
+    }
 
-    // --- FUNCIONES QUE LLAMARÁ TU UI ---
-
-    // Carga los datos del Home (Resumen + Pendientes)
-    fun loadHomeData() {
-        _isLoading.value = true
-        _errorMessage.value = null
-
+    private fun cargarActividades() {
         viewModelScope.launch {
-            // Hacemos las dos peticiones al mismo tiempo
-            val summaryResult = repository.getSummary()
-            val pendingResult = repository.getActivitiesByStatus("PENDING")
+            _isLoading.value = true
 
-            summaryResult.onSuccess { _summary.value = it }
-            pendingResult.onSuccess { _pendingActivities.value = it }
+            // SIMULAMOS EL RETRASO DE INTERNET (2 segundos)
+            // Cuando Haziel termine, borraremos el "delay" y llamaremos a RetrofitClient.apiService.getActividades(...)
+            delay(2000)
 
-            if (summaryResult.isFailure || pendingResult.isFailure) {
-                _errorMessage.value = "Error al cargar algunos datos de inicio"
-            }
+            _actividades.value = listOf(
+                ActividadUi(1, "Documento CDS", "Hoy 23:59", false),
+                ActividadUi(2, "Practica 1", "Lunes 26 23:59", false),
+                ActividadUi(3, "Avance Parte 2", "Jueves 30 23:59", false),
+                ActividadUi(4, "Desarrollo del Proyecto", "Lunes 26 23:59", false)
+            )
+
             _isLoading.value = false
         }
     }
 
-    // Carga solo las actividades entregadas
-    fun loadDeliveredActivities() {
-        _isLoading.value = true
-        _errorMessage.value = null
-
+    fun marcarComoCumplida(id: Int) {
         viewModelScope.launch {
-            val result = repository.getActivitiesByStatus("DELIVERED")
-            result.fold(
-                onSuccess = {
-                    _deliveredActivities.value = it
-                    _isLoading.value = false
-                },
-                onFailure = {
-                    _errorMessage.value = "Error al cargar las actividades entregadas"
-                    _isLoading.value = false
-                }
-            )
-        }
-    }
+            // Aquí en el futuro llamaremos a Retrofit para avisarle a la Base de Datos
+            // RetrofitClient.apiService.entregarActividad(id)
 
-    fun clearError() {
-        _errorMessage.value = null
+            _actividades.value = _actividades.value.map { actividad ->
+                if (actividad.id == id) {
+                    actividad.copy(isCumplida = true)
+                } else {
+                    actividad
+                }
+            }
+        }
     }
 }
