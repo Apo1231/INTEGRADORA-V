@@ -2,11 +2,13 @@ package com.example.gestorestadias.ui.home.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.gestorestadias.data.repository.ActivityRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
 
 data class ActividadUi(
     val id: Int,
@@ -15,8 +17,7 @@ data class ActividadUi(
     var isCumplida: Boolean
 )
 
-class ActivitiesViewModel : ViewModel() {
-
+class ActivitiesViewModel(private val repository: ActivityRepository) : ViewModel() {
     private val _actividades = MutableStateFlow<List<ActividadUi>>(emptyList())
     val actividades: StateFlow<List<ActividadUi>> = _actividades.asStateFlow()
 

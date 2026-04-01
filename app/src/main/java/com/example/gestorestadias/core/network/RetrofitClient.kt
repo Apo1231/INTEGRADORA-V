@@ -1,6 +1,8 @@
 package com.example.gestorestadias.core.network
 
 import com.example.gestorestadias.core.utils.Constants
+import com.example.gestorestadias.core.utils.TokenManager // <-- IMPORTANTE
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -12,7 +14,20 @@ object RetrofitClient {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
+    // Interceptor mágico que inyecta el Token en cada petición
+    private val authInterceptor = Interceptor { chain ->
+        val requestBuilder = chain.request().newBuilder()
+        val token = TokenManager.getToken()
+
+        if (!token.isNullOrEmpty()) {
+            requestBuilder.addHeader("Authorization", "Bearer $token")
+        }
+
+        chain.proceed(requestBuilder.build())
+    }
+
     private val client = OkHttpClient.Builder()
+        .addInterceptor(authInterceptor) // <-- Agregamos el interceptor aquí
         .addInterceptor(loggingInterceptor)
         .build()
 

@@ -19,10 +19,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.gestorestadias.core.network.RetrofitClient // <-- IMPORTANTE
+import com.example.gestorestadias.data.repository.AuthRepository // <-- IMPORTANTE
 import com.example.gestorestadias.ui.activities.ActivityDetailScreen
 import com.example.gestorestadias.ui.auth.*
 import com.example.gestorestadias.ui.home.*
-import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel // <-- IMPORTANTE
+import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 import com.example.gestorestadias.ui.profile.ProfileScreen
 import kotlinx.coroutines.launch
 
@@ -58,7 +60,11 @@ fun AppNavigation() {
     ) {
         NavHost(navController = navController, startDestination = "login") {
             composable("login") {
-                val vm: LoginViewModel = viewModel()
+                // --- INYECCIÓN MANUAL PARA EL LOGIN ---
+                val authRepository = AuthRepository(RetrofitClient.apiService)
+                val factory = LoginViewModelFactory(authRepository)
+                val vm: LoginViewModel = viewModel(factory = factory)
+
                 LoginScreen(vm, { navController.navigate("home") { popUpTo("login") { inclusive = true } } }, { navController.navigate("recovery") })
             }
             composable("recovery") { RecoveryScreen({ navController.popBackStack() }, { navController.navigate("recovery_success") }) }
@@ -69,7 +75,7 @@ fun AppNavigation() {
 
             composable("home") {
                 HomeScreen(
-                    viewModel = activitiesViewModel, // Le pasamos el cerebro
+                    viewModel = activitiesViewModel,
                     onOpenMenu = openMenu,
                     onNavigateToProfile = { navController.navigate("profile") },
                     onNavigateToDetails = { navController.navigate("activity_detail/$it") }
@@ -80,7 +86,7 @@ fun AppNavigation() {
 
             composable("entregadas") {
                 ActividadEntregadaScreen(
-                    viewModel = activitiesViewModel, // Le pasamos el cerebro
+                    viewModel = activitiesViewModel,
                     onOpenMenu = openMenu,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToDetails = { navController.navigate("activity_detail/$it") }
