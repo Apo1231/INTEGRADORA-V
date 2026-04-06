@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue // <- IMPORTANTE
+import androidx.compose.runtime.setValue // <- IMPORTANTE
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,7 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.gestorestadias.domain.model.ActivityResponse // Importamos el modelo real
+import com.example.gestorestadias.core.utils.formatOracleDate
+import com.example.gestorestadias.domain.model.ActivityResponse
 import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,7 +31,7 @@ fun HomeScreen(
     viewModel: ActivitiesViewModel,
     onOpenMenu: () -> Unit,
     onNavigateToProfile: () -> Unit,
-    onNavigateToDetails: (Long) -> Unit // Ahora usamos Long para el ID
+    onNavigateToDetails: (Long) -> Unit
 ) {
     val utezBlue = Color(0xFF146A9B)
     val paleYellow = Color(0xFFFAF6DA)
@@ -37,12 +40,10 @@ fun HomeScreen(
     val dialogBg = Color(0xFFA8C6D1)
     val redButton = Color(0xFFC62828)
 
-    // Observamos los datos reales del ViewModel [cite: 130, 132]
     val actividadesPendientes by viewModel.pendingActivities.collectAsState()
     val summary by viewModel.summary.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-
-    // Cargamos los datos al iniciar la pantalla [cite: 122, 130]
+// En HomeScreen.kt y ActividadEntregadaScreen.kt
     LaunchedEffect(Unit) {
         viewModel.loadHomeData()
     }
@@ -57,10 +58,15 @@ fun HomeScreen(
             shape = RoundedCornerShape(16.dp),
             title = { Text("¿Deseas marcar como entregada?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = darkText, textAlign = TextAlign.Center) },
             confirmButton = {
-                Button(onClick = {
-                    // Nota: Asegúrate de tener la función completa en el VM o Repository [cite: 79, 80]
-                    showDialog = false
-                }, colors = ButtonDefaults.buttonColors(containerColor = utezBlue)) { Text("Aceptar", color = Color.White) }
+                Button(
+                    onClick = {
+                        actividadSeleccionada?.id?.let { id ->
+                            viewModel.markAsDelivered(id)
+                        }
+                        showDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = utezBlue)
+                ) { Text("Aceptar", color = Color.White) }
             },
             dismissButton = {
                 Button(onClick = { showDialog = false }, colors = ButtonDefaults.buttonColors(containerColor = redButton)) { Text("Cancelar", color = Color.White) }
@@ -122,8 +128,11 @@ fun HomeScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(actividad.title, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Entrega: ${actividad.dueDate}", fontSize = 12.sp, color = darkText)
-                                }
+                                    Text(
+                                        text = "Entrega: ${formatOracleDate(actividad.dueDate)}", // <- CORREGIDO
+                                        fontSize = 12.sp,
+                                        color = darkText
+                                    )                                }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(
                                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Gray)

@@ -1,5 +1,5 @@
 package com.example.gestorestadias.ui.home.viewmodels
-
+import android.util.Log // <- Agrega esta importación hasta arriba
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gestorestadias.data.repository.ActivityRepository
@@ -12,70 +12,49 @@ import kotlinx.coroutines.launch
 
 class ActivitiesViewModel(private val repository: ActivityRepository) : ViewModel() {
 
-    // --- ESTADOS DE LA UI ---
-
-    // Resumen para la barra de progreso
-    private val _summary = MutableStateFlow<ActivitySummaryResponse?>(null)
-    val summary: StateFlow<ActivitySummaryResponse?> = _summary.asStateFlow()
-
-    // Lista de actividades para el Home (Pendientes)
     private val _pendingActivities = MutableStateFlow<List<ActivityResponse>>(emptyList())
     val pendingActivities: StateFlow<List<ActivityResponse>> = _pendingActivities.asStateFlow()
 
-    // Lista de actividades Entregadas
-    private val _deliveredActivities = MutableStateFlow<List<ActivityResponse>>(emptyList())
-    val deliveredActivities: StateFlow<List<ActivityResponse>> = _deliveredActivities.asStateFlow()
+    private val _completedActivities = MutableStateFlow<List<ActivityResponse>>(emptyList())
+    val completedActivities: StateFlow<List<ActivityResponse>> = _completedActivities.asStateFlow()
 
-    // Estados de carga y error generales
+    private val _summary = MutableStateFlow<ActivitySummaryResponse?>(null)
+    val summary: StateFlow<ActivitySummaryResponse?> = _summary.asStateFlow()
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
-
-    // --- FUNCIONES QUE LLAMARÁ TU UI ---
-
-    // Carga los datos del Home (Resumen + Pendientes)
+    // Archivo: ActivitiesViewModel.kt
     fun loadHomeData() {
-        _isLoading.value = true
-        _errorMessage.value = null
-
         viewModelScope.launch {
-            // Hacemos las dos peticiones al mismo tiempo
-            val summaryResult = repository.getSummary()
-            val pendingResult = repository.getActivitiesByStatus("PENDING")
+            _isLoading.value = true
 
-            summaryResult.onSuccess { _summary.value = it }
-            pendingResult.onSuccess { _pendingActivities.value = it }
+            repository.getSummary().onSuccess { _summary.value = it }
+            repository.getActivitiesByStatus("PENDING").onSuccess { _pendingActivities.value = it }
 
-            if (summaryResult.isFailure || pendingResult.isFailure) {
-                _errorMessage.value = "Error al cargar algunos datos de inicio"
+            // CAMBIO: De "APPROVED" a "DELIVERED"
+            repository.getActivitiesByStatus("DELIVERED").onSuccess {
+                _completedActivities.value = it
             }
+
             _isLoading.value = false
         }
     }
 
-    // Carga solo las actividades entregadas
-    fun loadDeliveredActivities() {
-        _isLoading.value = true
-        _errorMessage.value = null
-
+    fun markAsDelivered(activityId: Long) {
         viewModelScope.launch {
-            val result = repository.getActivitiesByStatus("DELIVERED")
-            result.fold(
-                onSuccess = {
-                    _deliveredActivities.value = it
-                    _isLoading.value = false
-                },
-                onFailure = {
-                    _errorMessage.value = "Error al cargar las actividades entregadas"
-                    _isLoading.value = false
-                }
-            )
+            _isLoading.value = true
+            Log.d("API_TEST", "Intentando marcar como completada la actividad ID: $activityId")
+
+            val result = repository.completeActivity(activityId)
+
+            result.onSuccess {
+                Log.d("API_TEST", "¡Éxito en el backend! Recargando las listas...")
+                loadHomeData()
+            }.onFailure {
+                _isLoading.value = false
+            }
         }
     }
 
-    fun clearError() {
-        _errorMessage.value = null
-    }
 }

@@ -29,8 +29,12 @@ interface ApiService {
     @GET("activities/{id}")
     suspend fun getActivityDetail(@Path("id") id: Long): Response<ActivityDetailResponse>
 
-    @PUT("activities/{id}/complete")
-    suspend fun completeActivity(@Path("id") id: Long): Response<Unit>
+    // Actualización de estado: id en la URL y status en el cuerpo JSON
+    @PUT("activities/{id}/status")
+    suspend fun updateActivityStatus(
+        @Path("id") id: Long,
+        @Body request: ActivityStatusRequest
+    ): Response<Unit>
 
     // --- MÓDULO PERFIL ---
     @GET("profiles/me")

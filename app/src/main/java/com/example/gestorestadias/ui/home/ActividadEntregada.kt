@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue // <- IMPORTANTE
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gestorestadias.core.utils.formatOracleDate
 import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,20 +29,19 @@ fun ActividadEntregadaScreen(
     viewModel: ActivitiesViewModel,
     onOpenMenu: () -> Unit,
     onNavigateBack: () -> Unit,
-    onNavigateToDetails: (Long) -> Unit // Cambiado a Long para el ID real
+    onNavigateToDetails: (Long) -> Unit
 ) {
     val utezBlue = Color(0xFF146A9B)
     val paleYellow = Color(0xFFFAF6DA)
     val darkText = Color(0xFF4A3C31)
     val redButton = Color(0xFFC62828)
 
-    // Observamos las actividades entregadas del ViewModel
-    val entregadas by viewModel.deliveredActivities.collectAsState()
+    val entregadas by viewModel.completedActivities.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    // Cargamos los datos al entrar a la pantalla
+    // En HomeScreen.kt y ActividadEntregadaScreen.kt
     LaunchedEffect(Unit) {
-        viewModel.loadDeliveredActivities()
+        viewModel.loadHomeData()
     }
 
     Scaffold(
@@ -80,11 +81,13 @@ fun ActividadEntregadaScreen(
                         Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    // Usamos los nombres de campos del modelo real
                                     Text(actividad.title, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Entregado: ${actividad.dueDate}", fontSize = 12.sp, color = darkText)
-                                }
+                                    Text(
+                                        text = "Entregado: ${formatOracleDate(actividad.dueDate)}", // <- CORREGIDO
+                                        fontSize = 12.sp,
+                                        color = darkText
+                                    )                                }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(utezBlue).padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                                         Text("Cumplida", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -94,7 +97,7 @@ fun ActividadEntregadaScreen(
                                         text = "Ver detalles",
                                         fontSize = 10.sp,
                                         color = darkText,
-                                        modifier = Modifier.clickable { onNavigateToDetails(actividad.id) } // Navegamos por ID
+                                        modifier = Modifier.clickable { onNavigateToDetails(actividad.id) }
                                     )
                                 }
                             }
