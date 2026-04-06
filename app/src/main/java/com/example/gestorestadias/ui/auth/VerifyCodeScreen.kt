@@ -22,18 +22,27 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun VerifyCodeScreen(
-    onNavigateToResetPassword: () -> Unit // Siguiente paso en el flujo
+    viewModel: VerifyCodeViewModel,
+    email: String,
+    onNavigateToResetPassword: (String) -> Unit
 ) {
     var otpCode by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) } // Estado para manejar el error
+    val uiState by viewModel.uiState.collectAsState()
     val otpLength = 4
 
     val utezBlue = Color(0xFF146A9B)
     val lightBlueBg = Color(0xFFA8C6D1)
     val logoBg = Color(0xFFF4F6F9)
 
+    // Cuando el backend confirma que el código es válido, navegamos pasando el código
+    LaunchedEffect(uiState) {
+        if (uiState is VerifyState.Success) {
+            viewModel.resetState()
+            onNavigateToResetPassword(otpCode)
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        // --- MITAD SUPERIOR (Idéntica) ---
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f).background(Color.White),
             contentAlignment = Alignment.Center
@@ -51,7 +60,6 @@ fun VerifyCodeScreen(
             }
         }
 
-        // --- MITAD INFERIOR ---
         Column(
             modifier = Modifier.fillMaxWidth().weight(1.2f).background(lightBlueBg)
                 .padding(horizontal = 32.dp, vertical = 32.dp),
@@ -59,13 +67,12 @@ fun VerifyCodeScreen(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Componente OTP (4 Cajitas)
             BasicTextField(
                 value = otpCode,
                 onValueChange = {
                     if (it.length <= otpLength) {
                         otpCode = it
-                        errorMessage = null // Limpiamos el error si el usuario vuelve a escribir
+                        if (uiState is VerifyState.Error) viewModel.resetState()
                     }
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -79,68 +86,45 @@ fun VerifyCodeScreen(
                                 index >= otpCode.length -> ""
                                 else -> otpCode[index].toString()
                             }
+                            val borderColor = if (uiState is VerifyState.Error) Color.Red else Color.Black
 
-                            // Si hay un error, el borde será rojo; si no, negro.
-                            val borderColor = if (errorMessage != null) Color.Red else Color.Black
-
-                            // Dibujo de cada cajita individual
                             Box(
-                                modifier = Modifier
-                                    .size(50.dp, 60.dp)
-                                    .border(2.dp, borderColor),
+                                modifier = Modifier.size(50.dp, 60.dp).border(2.dp, borderColor),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = char,
-                                    fontSize = 24.sp,
-                                    color = Color.Black,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Text(char, fontSize = 24.sp, color = Color.Black, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             )
 
-            // Mostramos el mensaje de error en rojo si existe
-            errorMessage?.let {
+            if (uiState is VerifyState.Error) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = it,
-                    color = Color.Red,
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center
-                )
-            } ?: Spacer(modifier = Modifier.height(16.dp)) // Espacio por defecto si no hay error
+                Text(text = (uiState as VerifyState.Error).message, color = Color.Red, fontSize = 14.sp, textAlign = TextAlign.Center)
+            } else {
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
             Text(
-                text = "Escribe el código que hemos\nenviado a tu correo electrónico",
-                fontSize = 14.sp,
-                color = utezBlue,
-                textAlign = TextAlign.Center
+                text = "Escribe el código que hemos\nenviado a tu correo electrónico\n$email",
+                fontSize = 14.sp, color = utezBlue, textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(48.dp))
 
             Button(
-                onClick = {
-                    // Validaciones
-                    if (otpCode.length < 4) {
-                        errorMessage = "Por favor, ingresa los 4 dígitos."
-                    } else if (otpCode != "1234") {
-                        // Simulamos que el código correcto es "1234" para probar el error
-                        errorMessage = "El código ingresado es incorrecto."
-                    } else {
-                        // Si todo está bien, navegamos a la siguiente pantalla
-                        errorMessage = null
-                        onNavigateToResetPassword()
-                    }
-                },
+                onClick = { viewModel.verifyCode(email, otpCode) },
+                enabled = uiState !is VerifyState.Loading,
                 colors = ButtonDefaults.buttonColors(containerColor = utezBlue),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.height(48.dp).width(200.dp)
             ) {
-                Text("Verificar código", fontSize = 16.sp, color = Color.White)
+                if (uiState is VerifyState.Loading) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+                } else {
+                    Text("Verificar código", fontSize = 16.sp, color = Color.White)
+                }
             }
         }
     }

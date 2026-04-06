@@ -13,23 +13,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.gestorestadias.core.network.RetrofitClient
 import com.example.gestorestadias.data.repository.AuthRepository
 import com.example.gestorestadias.data.repository.ActivityRepository
-import com.example.gestorestadias.data.repository.ProfileRepository // <-- NUEVO
+import com.example.gestorestadias.data.repository.ProfileRepository
 import com.example.gestorestadias.ui.activities.ActivityDetailScreen
-import com.example.gestorestadias.ui.activities.ActivityDetailViewModel // <-- NUEVO
-import com.example.gestorestadias.ui.activities.ActivityDetailViewModelFactory // <-- NUEVO
+import com.example.gestorestadias.ui.activities.ActivityDetailViewModel
+import com.example.gestorestadias.ui.activities.ActivityDetailViewModelFactory
 import com.example.gestorestadias.ui.auth.*
 import com.example.gestorestadias.ui.home.*
 import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModelFactory
 import com.example.gestorestadias.ui.profile.ProfileScreen
-import com.example.gestorestadias.ui.profile.ProfileViewModel // <-- NUEVO
-import com.example.gestorestadias.ui.profile.ProfileViewModelFactory // <-- NUEVO
+import com.example.gestorestadias.ui.profile.ProfileViewModel
+import com.example.gestorestadias.ui.profile.ProfileViewModelFactory
 import kotlinx.coroutines.launch
 
 @Composable
@@ -39,9 +41,7 @@ fun AppNavigation() {
     val scope = rememberCoroutineScope()
     val utezBlue = Color(0xFF146A9B)
 
-    // --- REPOSITORIOS Y VIEWMODELS COMPARTIDOS ---
     val activityRepository = ActivityRepository(RetrofitClient.apiService)
-
     val activitiesFactory = ActivitiesViewModelFactory(activityRepository)
     val activitiesViewModel: ActivitiesViewModel = viewModel(factory = activitiesFactory)
 
@@ -55,7 +55,6 @@ fun AppNavigation() {
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = utezBlue, drawerShape = RectangleShape, modifier = Modifier.width(280.dp)) {
                 Spacer(modifier = Modifier.height(48.dp))
-
                 NavigationDrawerItem(label = { Text("Actividades pendientes", color = Color.White) }, selected = false, onClick = { scope.launch { drawerState.close() }; navController.navigate("home") { popUpTo("home") { inclusive = true } } }, icon = { Icon(Icons.Default.Schedule, null, tint = Color.White) }, colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 NavigationDrawerItem(label = { Text("Actividades entregadas", color = Color.White) }, selected = false, onClick = { scope.launch { drawerState.close() }; navController.navigate("entregadas") }, icon = { Icon(Icons.Default.CheckCircle, null, tint = Color.White) }, colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent))
@@ -66,65 +65,103 @@ fun AppNavigation() {
         }
     ) {
         NavHost(navController = navController, startDestination = "login") {
+            // LOGIN
             composable("login") {
                 val authRepository = AuthRepository(RetrofitClient.apiService)
-                val loginFactory = LoginViewModelFactory(authRepository)
-                val loginVm: LoginViewModel = viewModel(factory = loginFactory)
-
+                val loginVm: LoginViewModel = viewModel(factory = LoginViewModelFactory(authRepository))
                 LoginScreen(loginVm, { navController.navigate("home") { popUpTo("login") { inclusive = true } } }, { navController.navigate("recovery") })
             }
 
-            composable("recovery") { RecoveryScreen({ navController.popBackStack() }, { navController.navigate("recovery_success") }) }
-            composable("recovery_success") { RecoverySuccessScreen { navController.navigate("verify_code") } }
-            composable("verify_code") { VerifyCodeScreen { navController.navigate("reset_password") } }
-            composable("reset_password") { ResetPasswordScreen({ navController.navigate("password_changed_success") }, { navController.popBackStack() }) }
-            composable("password_changed_success") { PasswordChangedSuccessScreen { navController.navigate("login") { popUpTo("login") { inclusive = true } } } }
-
-            composable("home") {
-                HomeScreen(
-                    viewModel = activitiesViewModel,
-                    onOpenMenu = openMenu,
-                    onNavigateToProfile = { navController.navigate("profile") },
-                    onNavigateToDetails = { activityId -> navController.navigate("activity_detail/$activityId") }
-                )
-            }
-
-            composable("profile") {
-                // --- INYECCIÓN PARA EL PERFIL ---
-                val profileRepository = ProfileRepository(RetrofitClient.apiService)
-                val profileFactory = ProfileViewModelFactory(profileRepository)
-                val profileVm: ProfileViewModel = viewModel(factory = profileFactory)
-
-                ProfileScreen(
-                    viewModel = profileVm,
-                    onOpenMenu = openMenu,
-                    onNavigateBack = { navController.popBackStack() }
-                )
-            }
-
-            composable("entregadas") {
-                ActividadEntregadaScreen(
-                    viewModel = activitiesViewModel,
-                    onOpenMenu = openMenu,
+            // RECUPERACIÓN - PASO 1: Ingresar Correo
+            composable("recovery") {
+                val authRepository = AuthRepository(RetrofitClient.apiService)
+                val recoveryVm: RecoveryViewModel = viewModel(factory = RecoveryViewModelFactory(authRepository))
+                RecoveryScreen(
+                    viewModel = recoveryVm,
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToDetails = { activityId -> navController.navigate("activity_detail/$activityId") }
+                    onNavigateToVerifyCode = { email -> navController.navigate("recovery_success/$email") }
                 )
             }
 
-            // Cambiamos 'titulo' por 'activityId' para consultar el backend correctamente
-            composable("activity_detail/{activityId}") { backStackEntry ->
-                val activityIdString = backStackEntry.arguments?.getString("activityId") ?: "0"
-                val activityId = activityIdString.toLongOrNull() ?: 0L
+            // RECUPERACIÓN - ÉXITO ENVÍO
+            composable("recovery_success/{email}") { backStackEntry ->
+                val email = backStackEntry.arguments?.getString("email") ?: ""
+                RecoverySuccessScreen { navController.navigate("verify_code/$email") }
+            }
 
-                // --- INYECCIÓN PARA EL DETALLE DE ACTIVIDAD ---
-                val detailFactory = ActivityDetailViewModelFactory(activityRepository)
-                val detailVm: ActivityDetailViewModel = viewModel(factory = detailFactory)
+            // RECUPERACIÓN - PASO 2: Verificar Código OTP
+            composable("verify_code/{email}") { backStackEntry ->
+                val email = backStackEntry.arguments?.getString("email") ?: ""
+                val authRepository = AuthRepository(RetrofitClient.apiService)
+                val verifyVm: VerifyCodeViewModel = viewModel(factory = VerifyCodeViewModelFactory(authRepository))
 
-                ActivityDetailScreen(
-                    viewModel = detailVm,
-                    activityId = activityId,
-                    onNavigateBack = { navController.popBackStack() }
+                VerifyCodeScreen(
+                    viewModel = verifyVm,
+                    email = email,
+                    onNavigateToResetPassword = { code ->
+                        // Corregido: Pasamos AMBOS parámetros a la siguiente ruta
+                        navController.navigate("reset_password/$email/$code")
+                    }
                 )
+            }
+
+            // RECUPERACIÓN - PASO 3: Nueva Contraseña
+            // Dentro de tu NavHost en AppNavigation.kt
+            composable(
+                route = "reset_password/{email}/{code}",
+                arguments = listOf(
+                    navArgument("email") { type = NavType.StringType },
+                    navArgument("code") { type = NavType.StringType }
+                )
+            ) { backStackEntry ->
+                val email = backStackEntry.arguments?.getString("email") ?: ""
+                val code = backStackEntry.arguments?.getString("code") ?: ""
+
+                val authRepository = AuthRepository(RetrofitClient.apiService)
+                val resetVm: ResetPasswordViewModel = viewModel(
+                    factory = ResetPasswordViewModelFactory(authRepository)
+                )
+
+                ResetPasswordScreen(
+                    viewModel = resetVm,
+                    email = email,
+                    code = code,
+                    onNavigateToSuccess = {
+                        navController.navigate("password_changed_success")
+                    },
+                    onCancel = {
+                        navController.navigate("login") { popUpTo(0) }
+                    }
+                )
+            }
+
+            // RECUPERACIÓN - FINAL
+            composable("password_changed_success") {
+                PasswordChangedSuccessScreen { navController.navigate("login") { popUpTo("login") { inclusive = true } } }
+            }
+
+            // HOME
+            composable("home") {
+                HomeScreen(activitiesViewModel, openMenu, { navController.navigate("profile") }, { id -> navController.navigate("activity_detail/$id") })
+            }
+
+            // PERFIL
+            composable("profile") {
+                val profileRepository = ProfileRepository(RetrofitClient.apiService)
+                val profileVm: ProfileViewModel = viewModel(factory = ProfileViewModelFactory(profileRepository))
+                ProfileScreen(profileVm, openMenu, { navController.popBackStack() })
+            }
+
+            // ENTREGADAS
+            composable("entregadas") {
+                ActividadEntregadaScreen(activitiesViewModel, openMenu, { navController.popBackStack() }, { id -> navController.navigate("activity_detail/$id") })
+            }
+
+            // DETALLE
+            composable("activity_detail/{activityId}") { backStackEntry ->
+                val activityId = backStackEntry.arguments?.getString("activityId")?.toLongOrNull() ?: 0L
+                val detailVm: ActivityDetailViewModel = viewModel(factory = ActivityDetailViewModelFactory(activityRepository))
+                ActivityDetailScreen(detailVm, activityId, { navController.popBackStack() })
             }
         }
     }

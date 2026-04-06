@@ -18,114 +18,101 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun RecoveryScreen(
+    viewModel: RecoveryViewModel,
     onNavigateBack: () -> Unit,
-    onNavigateToVerifyCode: () -> Unit // Simularemos el paso a la siguiente pantalla
+    onNavigateToVerifyCode: (String) -> Unit
 ) {
     var email by remember { mutableStateOf("") }
+    val uiState by viewModel.uiState.collectAsState()
 
-    // Colores extraídos de tu Figma
     val utezBlue = Color(0xFF146A9B)
     val paleYellow = Color(0xFFFAF6DA)
-    val darkText = Color(0xFF4A3C31)
+    val lightBlueBg = Color(0xFFA8C6D1)
     val logoBg = Color(0xFFF4F6F9)
-    val lightBlueBg = Color(0xFFA8C6D1) // El azul clarito de la mitad inferior
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // --- MITAD SUPERIOR (Blanca con el logo desenfocado/normal) ---
+    LaunchedEffect(uiState) {
+        if (uiState is RecoveryState.Success) {
+            viewModel.resetState()
+            onNavigateToVerifyCode(email)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
+        // --- MITAD SUPERIOR: LOGO ---
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f) // Toma la mitad de la pantalla
-                .background(Color.White),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center
         ) {
-            // Tarjeta del Logo "Mis Estadías"
             Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(logoBg)
-                    .padding(horizontal = 32.dp, vertical = 24.dp),
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(logoBg).padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Default.Home,
-                        contentDescription = "Logo",
-                        tint = utezBlue,
-                        modifier = Modifier.size(64.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Mis Estadías",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0D253F)
-                    )
+                    Icon(Icons.Default.Home, null, tint = utezBlue, modifier = Modifier.size(64.dp))
+                    Text("Mis Estadías", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0D253F))
                 }
             }
         }
 
-        // --- MITAD INFERIOR (Azul claro con el formulario) ---
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1.2f) // Toma un poquito más de la mitad para que quepa todo
-                .background(lightBlueBg)
-                .padding(horizontal = 32.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        // --- MITAD INFERIOR: FORMULARIO CENTRADO ---
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1.3f),
+            color = lightBlueBg,
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         ) {
-            Text(
-                text = "Olvide mi contraseña",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Black
-            )
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center // ESTO CENTRA TODO VERTICALMENTE
+            ) {
+                Text("Olvidé mi contraseña", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.Black)
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
-                text = "Ingresa un correo electrónico donde enviaremos\nun código de recueperacion",
-                fontSize = 14.sp,
-                color = utezBlue,
-                textAlign = TextAlign.Center
-            )
+                Text(
+                    "Ingresa tu correo electrónico donde enviaremos\nun código de recuperación",
+                    fontSize = 14.sp, color = utezBlue, textAlign = TextAlign.Center
+                )
 
-            Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(32.dp))
 
-            // Campo Correo electrónico
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(text = "Correo electrónico", color = darkText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(4.dp))
-                TextField(
+                OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    placeholder = { Text("Escribe aqui tu correo", color = Color.Gray, fontSize = 14.sp) },
+                    label = { Text("Correo electrónico") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = TextFieldDefaults.colors(
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = paleYellow,
                         unfocusedContainerColor = paleYellow,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    singleLine = true
+                        focusedBorderColor = utezBlue,
+                        unfocusedBorderColor = Color.Transparent
+                    )
                 )
-            }
 
-            Spacer(modifier = Modifier.height(32.dp))
+                if (uiState is RecoveryState.Error) {
+                    Text(
+                        (uiState as RecoveryState.Error).message,
+                        color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
 
-            // Botón Enviar código
-            Button(
-                onClick = { onNavigateToVerifyCode() },
-                colors = ButtonDefaults.buttonColors(containerColor = utezBlue),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .height(48.dp)
-                    .width(200.dp)
-            ) {
-                Text("Enviar código", fontSize = 16.sp, color = Color.White)
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Button(
+                    onClick = { viewModel.sendEmail(email) },
+                    enabled = uiState !is RecoveryState.Loading,
+                    colors = ButtonDefaults.buttonColors(containerColor = utezBlue),
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.height(50.dp).width(200.dp)
+                ) {
+                    if (uiState is RecoveryState.Loading) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+                    } else {
+                        Text("Enviar código", fontSize = 16.sp, color = Color.White)
+                    }
+                }
             }
         }
     }

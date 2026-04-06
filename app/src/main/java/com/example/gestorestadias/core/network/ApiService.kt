@@ -2,18 +2,12 @@ package com.example.gestorestadias.core.network
 
 import com.example.gestorestadias.domain.model.*
 import retrofit2.Response
-import retrofit2.http.Body
-import retrofit2.http.GET
-import retrofit2.http.POST
-import retrofit2.http.PUT
-import retrofit2.http.Path
-import retrofit2.http.Query
+import retrofit2.http.*
 
 interface ApiService {
 
     // --- MÓDULO AUTH ---
-// En ApiService.kt
-    @POST("auth/login")  // <--- QUITA el "api/" de aquí, deja solo "auth/login"
+    @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
     @POST("auth/recover-password")

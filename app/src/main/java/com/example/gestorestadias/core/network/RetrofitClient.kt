@@ -11,17 +11,23 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    // 1. Interceptor de Logs (Para ver en el Logcat qué está pasando)
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
-    // 2. Interceptor de Autorización (El que pega el Token automáticamente)
     private val authInterceptor = Interceptor { chain ->
-        val requestBuilder = chain.request().newBuilder()
-        val token = TokenManager.getToken()
+        val originalRequest = chain.request()
+        val path = originalRequest.url.encodedPath
 
-        // Si hay un token, lo pegamos en el header de la petición
+        // Si la ruta contiene "auth", procedemos SIN añadir el header.
+        if (path.contains("auth")) {
+            return@Interceptor chain.proceed(originalRequest)
+        }
+
+        // Para cualquier otra ruta, intentamos poner el token
+        val token = TokenManager.getToken()
+        val requestBuilder = originalRequest.newBuilder()
+
         if (!token.isNullOrEmpty()) {
             requestBuilder.addHeader("Authorization", "Bearer $token")
         }
@@ -29,15 +35,13 @@ object RetrofitClient {
         chain.proceed(requestBuilder.build())
     }
 
-    // 3. Cliente OkHttp configurado con tiempos de espera y los interceptores
     private val client = OkHttpClient.Builder()
-        .addInterceptor(authInterceptor)    // Pegamos el Token
-        .addInterceptor(loggingInterceptor) // Mostramos logs
+        .addInterceptor(authInterceptor)
+        .addInterceptor(loggingInterceptor)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    // 4. El motor de Retrofit (Usando la BASE_URL de tus constantes)
     val apiService: ApiService by lazy {
         Retrofit.Builder()
             .baseUrl(Constants.BASE_URL)
