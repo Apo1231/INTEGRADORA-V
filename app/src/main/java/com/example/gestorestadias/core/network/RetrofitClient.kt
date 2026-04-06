@@ -19,16 +19,17 @@ object RetrofitClient {
         val originalRequest = chain.request()
         val path = originalRequest.url.encodedPath
 
-        // Si la ruta contiene "auth", procedemos SIN añadir el header.
-        if (path.contains("auth")) {
+        // LOG PARA QA: Verás esto en la pestaña "Run" de Android Studio
+        if (path.contains("/auth/")) {
+            println("DEBUG_AUTH: Ruta pública detectada ($path). No se enviará Token.")
             return@Interceptor chain.proceed(originalRequest)
         }
 
-        // Para cualquier otra ruta, intentamos poner el token
         val token = TokenManager.getToken()
         val requestBuilder = originalRequest.newBuilder()
 
         if (!token.isNullOrEmpty()) {
+            println("DEBUG_AUTH: Ruta privada ($path). Enviando Token.")
             requestBuilder.addHeader("Authorization", "Bearer $token")
         }
 

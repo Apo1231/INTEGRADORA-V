@@ -38,7 +38,7 @@ fun RecoveryScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
-        // --- MITAD SUPERIOR: LOGO ---
+        // --- LOGO (Arriba, centrado en su espacio) ---
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center
@@ -54,23 +54,23 @@ fun RecoveryScreen(
             }
         }
 
-        // --- MITAD INFERIOR: FORMULARIO CENTRADO ---
+        // --- FORMULARIO (Abajo, centrado verticalmente en el área azul) ---
         Surface(
-            modifier = Modifier.fillMaxWidth().weight(1.3f),
+            modifier = Modifier.fillMaxWidth().weight(1.4f),
             color = lightBlueBg,
-            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+            shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center // ESTO CENTRA TODO VERTICALMENTE
+                verticalArrangement = Arrangement.Center // CENTRADO VERTICAL
             ) {
-                Text("Olvidé mi contraseña", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("¿Olvidaste tu contraseña?", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.Black)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    "Ingresa tu correo electrónico donde enviaremos\nun código de recuperación",
+                    "Ingresa tu correo institucional para recibir\nun código de verificación",
                     fontSize = 14.sp, color = utezBlue, textAlign = TextAlign.Center
                 )
 
@@ -112,6 +112,12 @@ fun RecoveryScreen(
                     } else {
                         Text("Enviar código", fontSize = 16.sp, color = Color.White)
                     }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                TextButton(onClick = onNavigateBack) {
+                    Text("Volver al inicio", color = utezBlue, fontWeight = FontWeight.Bold)
                 }
             }
         }
