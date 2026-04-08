@@ -1,21 +1,22 @@
 package com.example.gestorestadias.ui.auth
 
+import androidx.compose.foundation.Image // <- IMPORTANTE
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource // <- IMPORTANTE
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gestorestadias.R // <- IMPORTANTE PARA ACCEDER A LA CARPETA DRAWABLE
+import com.example.gestorestadias.core.utils.debounceClickable
 
 @Composable
 fun LoginScreen(
@@ -27,9 +28,8 @@ fun LoginScreen(
     val password by viewModel.password.collectAsState()
     val loginSuccess by viewModel.loginSuccess.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState() // <-- Nuevo estado
+    val isLoading by viewModel.isLoading.collectAsState()
 
-    // Colores extraídos de tu Figma
     val utezBlue = Color(0xFF146A9B)
     val paleYellow = Color(0xFFFAF6DA)
     val darkText = Color(0xFF4A3C31)
@@ -46,7 +46,6 @@ fun LoginScreen(
             .padding(horizontal = 32.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1. Tarjeta del Logo "Mis Estadías"
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
@@ -55,18 +54,17 @@ fun LoginScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // TODO: Reemplazar este Icon por tu imagen png (painterResource)
-                Icon(
-                    imageVector = Icons.Default.Home,
-                    contentDescription = "Logo",
-                    tint = utezBlue,
-                    modifier = Modifier.size(64.dp)
+                // AQUI PONEMOS EL LOGO DEL GATITO
+                Image(
+                    painter = painterResource(id = R.drawable.logo_mamhf),
+                    contentDescription = "Logo de MAMHF",
+                    modifier = Modifier.size(80.dp) // Un poco más grande para que luzca
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Mis Estadías",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "MAMHF", // NUEVO NOMBRE
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
                     color = Color(0xFF0D253F)
                 )
             }
@@ -74,9 +72,8 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(48.dp))
 
-        // 2. Título de Bienvenida
         Text(
-            text = "Bienvenido!",
+            text = "¡Bienvenido!",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             color = utezBlue
@@ -84,18 +81,17 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(48.dp))
 
-        // 3. Campo Correo
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(text = "Correo Institucional", color = darkText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(4.dp))
             OutlinedTextField(
                 value = email,
                 onValueChange = { viewModel.email.value = it },
-                placeholder = { Text("Escribe aqui tu correo institucional", color = Color.Gray, fontSize = 14.sp) },
+                placeholder = { Text("Escribe aquí tu correo institucional", color = Color.Gray, fontSize = 14.sp) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
                 isError = errorMessage != null,
-                enabled = !isLoading, // Se bloquea mientras carga
+                enabled = !isLoading,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = paleYellow,
                     unfocusedContainerColor = paleYellow,
@@ -110,7 +106,6 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 4. Campo Contraseña
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(text = "Contraseña", color = darkText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(4.dp))
@@ -122,7 +117,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
                 isError = errorMessage != null,
-                enabled = !isLoading, // Se bloquea mientras carga
+                enabled = !isLoading,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = paleYellow,
                     unfocusedContainerColor = paleYellow,
@@ -135,11 +130,10 @@ fun LoginScreen(
             )
         }
 
-        // Mensaje de error
         errorMessage?.let {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = it, // Usamos el texto que manda el ViewModel
+                text = it,
                 color = Color.Red,
                 fontSize = 14.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -149,14 +143,19 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // 5. Botón Iniciar Sesión (Con estado de carga)
+        var isNavigating by remember { mutableStateOf(false) }
+
         Button(
-            onClick = { viewModel.onLoginClick() },
+            onClick = {
+                if (!isNavigating) {
+                    viewModel.onLoginClick()
+                }
+            },
             colors = ButtonDefaults.buttonColors(containerColor = utezBlue),
             shape = RoundedCornerShape(24.dp),
-            enabled = !isLoading, // El botón se deshabilita mientras carga
+            enabled = !isLoading,
             modifier = Modifier
-                .fillMaxWidth(0.6f) // Hace el botón un poco más ancho
+                .fillMaxWidth(0.6f)
                 .height(48.dp)
         ) {
             if (isLoading) {
@@ -172,13 +171,12 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // 6. Enlace de recuperar contraseña
         Text(
             text = "¿Olvidaste tu contraseña?",
             color = utezBlue,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
-            modifier = Modifier.clickable { if (!isLoading) onNavigateToRecovery() }
+            modifier = Modifier.debounceClickable { if (!isLoading) onNavigateToRecovery() }
         )
     }
 }

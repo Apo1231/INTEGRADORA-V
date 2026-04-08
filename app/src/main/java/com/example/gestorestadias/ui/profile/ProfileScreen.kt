@@ -78,7 +78,6 @@ fun ProfileScreen(
                     // BOTÓN DE ACCIÓN: EDITAR O GUARDAR
                     IconButton(onClick = {
                         if (isEditing) {
-                            // Dentro del IconButton de la palomita (Check)
                             val request = UpdateProfileRequest(
                                 fullName = fullName,
                                 age = age.toIntOrNull(),
@@ -90,13 +89,13 @@ fun ProfileScreen(
                                 division = division,
                                 matricula = matricula,
                                 term = term,
-                                companyName = profile?.companyName, // Usamos el valor que ya tenía
-                                advisorName = profile?.advisorName   // Usamos el valor que ya tenía
+                                // PARCHE: Le pasamos el valor actual (o vacío) para que Kotlin no marque error
+                                companyName = profile?.companyName ?: "",
+                                advisorName = profile?.advisorName ?: ""
                             )
                             viewModel.saveProfile(request)
-                        } else {
-                            isEditing = true
                         }
+                        isEditing = !isEditing
                     }) {
                         Icon(
                             imageVector = if (isEditing) Icons.Default.Check else Icons.Default.Edit,
@@ -182,8 +181,8 @@ fun ProfileScreen(
                 }
 
                 // --- SECCIÓN 4: ESTADÍAS (Solo Lectura) ---
-                ProfileSection("Estadías Prof.", Icons.Default.Business) {
-                    ProfileRow("Empresa asignada", profile?.companyName ?: "Pendiente")
+                ProfileSection("Asignación Académica", Icons.Default.Business) {
+                    // Solo mostramos el asesor, la empresa se ocultó visualmente
                     ProfileRow("Asesor académico", profile?.advisorName ?: "No asignado")
                 }
 

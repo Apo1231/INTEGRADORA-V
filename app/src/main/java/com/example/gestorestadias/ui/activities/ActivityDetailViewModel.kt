@@ -1,9 +1,12 @@
 package com.example.gestorestadias.ui.activities
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gestorestadias.data.repository.ActivityRepository
 import com.example.gestorestadias.domain.model.ActivityDetailResponse
+import com.example.gestorestadias.domain.model.AttachmentResponse // <- IMPORTANTE
 import com.example.gestorestadias.domain.model.CommentResponse
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,13 +21,16 @@ class ActivityDetailViewModel(private val repository: ActivityRepository) : View
     private val _comments = MutableStateFlow<List<CommentResponse>>(emptyList())
     val comments: StateFlow<List<CommentResponse>> = _comments.asStateFlow()
 
+    // --- NUEVO: ESTADO PARA LOS ARCHIVOS ---
+    private val _attachments = MutableStateFlow<List<AttachmentResponse>>(emptyList())
+    val attachments: StateFlow<List<AttachmentResponse>> = _attachments.asStateFlow()
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
-    // Cargar todo al entrar a la pantalla
     fun loadActivityData(activityId: Long) {
         _isLoading.value = true
         _errorMessage.value = null
@@ -32,9 +38,11 @@ class ActivityDetailViewModel(private val repository: ActivityRepository) : View
         viewModelScope.launch {
             val detailResult = repository.getActivityDetail(activityId)
             val commentsResult = repository.getComments(activityId)
+            val attachmentsResult = repository.getAttachments(activityId) // <- PEDIMOS ARCHIVOS
 
             detailResult.onSuccess { _activityDetail.value = it }
             commentsResult.onSuccess { _comments.value = it }
+            attachmentsResult.onSuccess { _attachments.value = it } // <- GUARDAMOS ARCHIVOS
 
             if (detailResult.isFailure) {
                 _errorMessage.value = "Error al cargar los detalles de la actividad"
@@ -43,14 +51,12 @@ class ActivityDetailViewModel(private val repository: ActivityRepository) : View
         }
     }
 
-    // Marcar como entregada
     fun markAsDelivered(activityId: Long) {
         viewModelScope.launch {
             _isLoading.value = true
             val result = repository.completeActivity(activityId)
             result.onSuccess {
-                // Recargamos para actualizar el estado visual
-                loadActivityData(activityId) 
+                loadActivityData(activityId)
             }.onFailure {
                 _errorMessage.value = "No se pudo marcar como entregada"
                 _isLoading.value = false
@@ -58,19 +64,33 @@ class ActivityDetailViewModel(private val repository: ActivityRepository) : View
         }
     }
 
-    // Enviar mensaje al chat
     fun sendComment(activityId: Long, content: String) {
         if (content.isBlank()) return
 
         viewModelScope.launch {
             val result = repository.addComment(activityId, content)
             result.onSuccess { newComment ->
-                // Agregamos el nuevo comentario a la lista actual sin recargar todo
                 val updatedList = _comments.value.toMutableList()
                 updatedList.add(newComment)
                 _comments.value = updatedList
             }.onFailure {
                 _errorMessage.value = "Error al enviar el mensaje"
+            }
+        }
+    }
+
+    fun uploadEvidence(activityId: Long, uri: Uri, context: Context) {
+        viewModelScope.launch {
+            _isLoading.value = true
+
+            val result = repository.uploadFile(activityId, uri, context)
+
+            result.onSuccess {
+                // Al subir con éxito, recargamos TODO para que aparezca el nuevo archivo
+                loadActivityData(activityId)
+            }.onFailure {
+                _errorMessage.value = "Error al subir la evidencia"
+                _isLoading.value = false
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.example.gestorestadias.core.network
 
 import com.example.gestorestadias.domain.model.*
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -52,4 +53,20 @@ interface ApiService {
         @Path("activityId") activityId: Long,
         @Body request: CommentRequest
     ): Response<CommentResponse>
+
+    // --- MÓDULO ARCHIVOS (ATTACHMENTS) ---
+
+    // CORREGIDO: Le quitamos el "api/" para que respete tu Base URL automática
+    @Multipart
+    @POST("activities/{id}/upload")
+    suspend fun uploadActivityFile(
+        @Path("id") id: Long,
+        @Part file: MultipartBody.Part
+    ): Response<Unit>
+
+    // NUEVO: Para que tu app pueda descargar la lista de archivos subidos
+    @GET("activities/{activityId}/attachments")
+    suspend fun getActivityAttachments(
+        @Path("activityId") activityId: Long
+    ): Response<List<AttachmentResponse>>
 }

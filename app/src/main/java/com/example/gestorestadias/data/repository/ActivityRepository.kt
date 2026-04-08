@@ -1,13 +1,17 @@
 package com.example.gestorestadias.data.repository
 
+import android.content.Context
+import android.net.Uri
 import com.example.gestorestadias.core.network.ApiService
 import com.example.gestorestadias.domain.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 
 class ActivityRepository(private val apiService: ApiService) {
 
-    // Obtener resumen para la barra de progreso (Haziel ya filtra por "DELIVERED")
     suspend fun getSummary(): Result<ActivitySummaryResponse> {
         return withContext(Dispatchers.IO) {
             try {
@@ -23,7 +27,6 @@ class ActivityRepository(private val apiService: ApiService) {
         }
     }
 
-    // Obtener lista de actividades por estado ("PENDING" o "DELIVERED")
     suspend fun getActivitiesByStatus(status: String): Result<List<ActivityResponse>> {
         return withContext(Dispatchers.IO) {
             try {
@@ -39,7 +42,6 @@ class ActivityRepository(private val apiService: ApiService) {
         }
     }
 
-    // Detalle completo de la actividad
     suspend fun getActivityDetail(activityId: Long): Result<ActivityDetailResponse> {
         return withContext(Dispatchers.IO) {
             try {
@@ -55,11 +57,9 @@ class ActivityRepository(private val apiService: ApiService) {
         }
     }
 
-    // Marcar actividad como cumplida usando el estándar de Oracle
     suspend fun completeActivity(activityId: Long): Result<Unit> {
         return withContext(Dispatchers.IO) {
             try {
-                // Sincronizado con Oracle Check Constraint y Backend
                 val requestBody = ActivityStatusRequest(status = "DELIVERED")
                 val response = apiService.updateActivityStatus(activityId, requestBody)
 
@@ -74,7 +74,6 @@ class ActivityRepository(private val apiService: ApiService) {
         }
     }
 
-    // Comentarios
     suspend fun getComments(activityId: Long): Result<List<CommentResponse>> {
         return withContext(Dispatchers.IO) {
             try {
@@ -99,6 +98,53 @@ class ActivityRepository(private val apiService: ApiService) {
                 } else {
                     Result.failure(Exception("Error al enviar el comentario"))
                 }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    // --- NUEVO: OBTENER ARCHIVOS ADJUNTOS ---
+    suspend fun getAttachments(activityId: Long): Result<List<AttachmentResponse>> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val response = apiService.getActivityAttachments(activityId)
+                if (response.isSuccessful && response.body() != null) {
+                    Result.success(response.body()!!)
+                } else {
+                    Result.failure(Exception("Error al cargar archivos adjuntos"))
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun uploadFile(activityId: Long, fileUri: Uri, context: Context): Result<Unit> {
+        return withContext(Dispatchers.IO) {
+            try {
+                // 1. REVISAR EL TAMAÑO DEL ARCHIVO ANTES DE LEERLO (Límite: 10 MB)
+                val fileDescriptor = context.contentResolver.openFileDescriptor(fileUri, "r")
+                val fileSize = fileDescriptor?.statSize ?: 0L
+                fileDescriptor?.close()
+
+                val maxSizeBytes = 10 * 1024 * 1024 // 10 Megabytes
+                if (fileSize > maxSizeBytes) {
+                    // Si pesa más de 10MB, abortamos la misión y no crasheamos
+                    return@withContext Result.failure(Exception("El archivo es demasiado grande. Límite: 10MB."))
+                }
+
+                // 2. SI EL TAMAÑO ES CORRECTO, PROCEDEMOS A LEERLO
+                val inputStream = context.contentResolver.openInputStream(fileUri)
+                val bytes = inputStream?.readBytes() ?: return@withContext Result.failure(Exception("No se pudo leer el archivo"))
+
+                val requestFile = RequestBody.create("multipart/form-data".toMediaTypeOrNull(), bytes)
+                val body = MultipartBody.Part.createFormData("file", "entrega_${activityId}.pdf", requestFile)
+
+                val response = apiService.uploadActivityFile(activityId, body)
+
+                if (response.isSuccessful) Result.success(Unit)
+                else Result.failure(Exception("Error al subir: ${response.code()}"))
             } catch (e: Exception) {
                 Result.failure(e)
             }

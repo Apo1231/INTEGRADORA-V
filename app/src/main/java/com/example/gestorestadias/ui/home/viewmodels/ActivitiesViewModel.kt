@@ -24,6 +24,23 @@ class ActivitiesViewModel(private val repository: ActivityRepository) : ViewMode
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    // Estado exclusivo para el pull-to-refresh
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.asStateFlow()
+
+    // Función para refrescar sin tapar la pantalla
+    fun refreshData() {
+        viewModelScope.launch {
+            _isRefreshing.value = true
+
+            // Recargamos todo
+            repository.getSummary().onSuccess { _summary.value = it }
+            repository.getActivitiesByStatus("PENDING").onSuccess { _pendingActivities.value = it }
+            repository.getActivitiesByStatus("DELIVERED").onSuccess { _completedActivities.value = it }
+
+            _isRefreshing.value = false
+        }
+    }
     // Archivo: ActivitiesViewModel.kt
     fun loadHomeData() {
         viewModelScope.launch {

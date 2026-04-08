@@ -10,8 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue // <- IMPORTANTE
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gestorestadias.core.utils.debounceClickable // <- IMPORT DE LA VACUNA
 import com.example.gestorestadias.core.utils.formatOracleDate
 import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 
@@ -39,7 +40,8 @@ fun ActividadEntregadaScreen(
     val entregadas by viewModel.completedActivities.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    // En HomeScreen.kt y ActividadEntregadaScreen.kt
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+
     LaunchedEffect(Unit) {
         viewModel.loadHomeData()
     }
@@ -64,46 +66,55 @@ fun ActividadEntregadaScreen(
             }
         }
     ) { paddingValues ->
-        Column(modifier = Modifier.fillMaxSize().background(Color.White).padding(paddingValues).padding(horizontal = 24.dp)) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Text("Actividades entregadas", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = darkText)
-            Spacer(modifier = Modifier.height(24.dp))
+        if (isLoading && !isRefreshing) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = utezBlue)
+            }
+        } else {
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { viewModel.refreshData() },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                Column(modifier = Modifier.fillMaxSize().background(Color.White).padding(horizontal = 24.dp)) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Text("Actividades entregadas", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = darkText)
+                    Spacer(modifier = Modifier.height(24.dp))
 
-            if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = utezBlue)
-                }
-            } else if (entregadas.isEmpty()) {
-                Text("Aún no tienes actividades entregadas.", color = Color.Gray, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(entregadas) { actividad ->
-                        Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(actividad.title, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Entregado: ${formatOracleDate(actividad.dueDate)}", // <- CORREGIDO
-                                        fontSize = 12.sp,
-                                        color = darkText
-                                    )                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(utezBlue).padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                                        Text("Cumplida", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (entregadas.isEmpty()) {
+                        Text("Aún no tienes actividades entregadas.", color = Color.Gray, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            items(entregadas) { actividad ->
+                                Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paleYellow).padding(16.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(actividad.title, fontSize = 18.sp, color = darkText, fontWeight = FontWeight.Medium)
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text("Entregado: ${formatOracleDate(actividad.dueDate)}", fontSize = 12.sp, color = darkText)
+                                        }
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(utezBlue).padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                                                Text("Cumplida", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
+
+                                            // APLICAMOS LA VACUNA AQUÍ
+                                            Text(
+                                                text = "Ver detalles",
+                                                fontSize = 10.sp,
+                                                color = darkText,
+                                                modifier = Modifier.debounceClickable { onNavigateToDetails(actividad.id) }
+                                            )
+                                        }
                                     }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Ver detalles",
-                                        fontSize = 10.sp,
-                                        color = darkText,
-                                        modifier = Modifier.clickable { onNavigateToDetails(actividad.id) }
-                                    )
                                 }
                             }
+                            item { Spacer(modifier = Modifier.height(16.dp)) }
                         }
                     }
-                    item { Spacer(modifier = Modifier.height(16.dp)) }
                 }
             }
         }
