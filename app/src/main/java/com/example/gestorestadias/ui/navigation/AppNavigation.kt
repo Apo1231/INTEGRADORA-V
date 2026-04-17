@@ -106,7 +106,6 @@ fun AppNavigation() {
             }
 
             // RECUPERACIÓN - PASO 3: Nueva Contraseña
-            // Dentro de tu NavHost en AppNavigation.kt
             composable(
                 route = "reset_password/{email}/{code}",
                 arguments = listOf(
@@ -154,7 +153,13 @@ fun AppNavigation() {
 
             // ENTREGADAS
             composable("entregadas") {
-                ActividadEntregadaScreen(activitiesViewModel, openMenu, { navController.popBackStack() }, { id -> navController.navigate("activity_detail/$id") })
+                ActividadEntregadaScreen(
+                    viewModel = activitiesViewModel,
+                    onOpenMenu = openMenu,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToDetails = { id -> navController.navigate("activity_detail/$id") },
+                    onNavigateToProfile = { navController.navigate("profile") } // <- Corregido
+                )
             }
 
             // DETALLE

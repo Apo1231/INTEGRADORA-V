@@ -103,7 +103,7 @@ class ActivityRepository(private val apiService: ApiService) {
             }
         }
     }
-
+// arquitectura modelo vista vista-modelo
     // --- NUEVO: OBTENER ARCHIVOS ADJUNTOS ---
     suspend fun getAttachments(activityId: Long): Result<List<AttachmentResponse>> {
         return withContext(Dispatchers.IO) {

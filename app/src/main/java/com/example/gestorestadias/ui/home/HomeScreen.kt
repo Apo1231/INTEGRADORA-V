@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -104,7 +107,6 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                // AQUI CAMBIAMOS EL TITULO DE LA BARRA SUPERIOR
                 title = { Text("MAMHF", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                 navigationIcon = { IconButton(onClick = onOpenMenu) { Icon(Icons.Default.Menu, "Menú", tint = Color.White) } },
                 actions = { IconButton(onClick = onNavigateToProfile) { Icon(Icons.Default.Person, "Perfil", tint = Color.White) } },
@@ -179,12 +181,20 @@ fun HomeScreen(
                                         ) { Text("Pendiente", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                                         Spacer(modifier = Modifier.height(4.dp))
 
-                                        Text(
-                                            text = "Ver detalles",
-                                            fontSize = 10.sp,
-                                            color = darkText,
-                                            modifier = Modifier.debounceClickable { onNavigateToDetails(actividad.id) }
-                                        )
+                                        // Modificado: Se agregó el ícono y se mantuvo el debounceClickable
+                                        Row(
+                                            modifier = Modifier.debounceClickable { onNavigateToDetails(actividad.id) },
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Default.Visibility, contentDescription = "Ver detalles", tint = utezBlue, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Ver detalles",
+                                                fontSize = 11.sp,
+                                                color = utezBlue,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
                             }

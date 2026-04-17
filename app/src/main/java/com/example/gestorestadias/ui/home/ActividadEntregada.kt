@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -20,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.gestorestadias.core.utils.debounceClickable // <- IMPORT DE LA VACUNA
+import com.example.gestorestadias.core.utils.debounceClickable
 import com.example.gestorestadias.core.utils.formatOracleDate
 import com.example.gestorestadias.ui.home.viewmodels.ActivitiesViewModel
 
@@ -30,7 +31,8 @@ fun ActividadEntregadaScreen(
     viewModel: ActivitiesViewModel,
     onOpenMenu: () -> Unit,
     onNavigateBack: () -> Unit,
-    onNavigateToDetails: (Long) -> Unit
+    onNavigateToDetails: (Long) -> Unit,
+    onNavigateToProfile: () -> Unit // <- Agregado
 ) {
     val utezBlue = Color(0xFF146A9B)
     val paleYellow = Color(0xFFFAF6DA)
@@ -49,9 +51,9 @@ fun ActividadEntregadaScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Mis Estadías", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                title = { Text("MAMHF", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
                 navigationIcon = { IconButton(onClick = onOpenMenu) { Icon(Icons.Default.Menu, "Menú", tint = Color.White) } },
-                actions = { IconButton(onClick = { /* Perfil */ }) { Icon(Icons.Default.Person, "Perfil", tint = Color.White) } },
+                actions = { IconButton(onClick = onNavigateToProfile) { Icon(Icons.Default.Person, "Perfil", tint = Color.White) } }, // <- Agregada la acción
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = utezBlue)
             )
         },
@@ -101,13 +103,20 @@ fun ActividadEntregadaScreen(
                                             }
                                             Spacer(modifier = Modifier.height(4.dp))
 
-                                            // APLICAMOS LA VACUNA AQUÍ
-                                            Text(
-                                                text = "Ver detalles",
-                                                fontSize = 10.sp,
-                                                color = darkText,
-                                                modifier = Modifier.debounceClickable { onNavigateToDetails(actividad.id) }
-                                            )
+                                            // Modificado: Se agregó el ícono y se mantuvo el debounceClickable
+                                            Row(
+                                                modifier = Modifier.debounceClickable { onNavigateToDetails(actividad.id) },
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(Icons.Default.Visibility, contentDescription = "Ver detalles", tint = utezBlue, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = "Ver detalles",
+                                                    fontSize = 11.sp,
+                                                    color = utezBlue,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
                                         }
                                     }
                                 }
